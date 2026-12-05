@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"WW",
+		"WW",
+		"II"
+	],
+	"key": {
+		"W": "minecraft:white_wool",
+		"I": "minecraft:iron_ingot"
+	},
+	"result": {
+		"id": "meiwaku:rolling_chair",
+		"count": 1
+	}
+}

@@ -1,0 +1,16 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"PPP",
+		"P P",
+		"PPP"
+	],
+	"key": {
+		"P": "minecraft:paper"
+	},
+	"result": {
+		"id": "meiwaku:cardboard_box",
+		"count": 1
+	}
+}

@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"W W",
+		"WGW",
+		"WWW"
+	],
+	"key": {
+		"W": "minecraft:white_wool",
+		"G": "minecraft:green_dye"
+	},
+	"result": {
+		"id": "meiwaku:staff_uniform",
+		"count": 1
+	}
+}

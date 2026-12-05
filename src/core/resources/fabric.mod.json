@@ -19,6 +19,7 @@
 			"dev.meiwaku.props.PropsMod",
 			"dev.meiwaku.npc.NpcMod",
 			"dev.meiwaku.maps.MapsMod",
+			"dev.meiwaku.extra.ExtraMod",
 			"dev.meiwaku.venue.VenueMod"
 		],
 		"client": [
@@ -27,6 +28,7 @@
 			"dev.meiwaku.channel.client.ChannelClient",
 			"dev.meiwaku.props.client.PropsClient",
 			"dev.meiwaku.npc.client.NpcClient",
+			"dev.meiwaku.extra.client.ExtraClient",
 			"dev.meiwaku.venue.client.VenueClient"
 		],
 		"voicechat": [
@@ -60,6 +62,11 @@
 			"environment": "client"
 		},
 		"meiwaku.maps.mixins.json",
+		"meiwaku.extra.mixins.json",
+		{
+			"config": "meiwaku.extra.client.mixins.json",
+			"environment": "client"
+		},
 		"meiwaku.venue.mixins.json",
 		{
 			"config": "meiwaku.venue.client.mixins.json",

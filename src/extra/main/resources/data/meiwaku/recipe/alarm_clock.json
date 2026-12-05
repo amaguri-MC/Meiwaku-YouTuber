@@ -1,0 +1,18 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		" B ",
+		"ICI",
+		" I "
+	],
+	"key": {
+		"B": "minecraft:bell",
+		"C": "minecraft:clock",
+		"I": "minecraft:iron_ingot"
+	},
+	"result": {
+		"id": "meiwaku:alarm_clock",
+		"count": 1
+	}
+}

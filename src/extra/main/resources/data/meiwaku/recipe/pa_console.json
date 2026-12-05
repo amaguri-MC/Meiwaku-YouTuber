@@ -1,0 +1,18 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"III",
+		"RNR",
+		"III"
+	],
+	"key": {
+		"I": "minecraft:iron_ingot",
+		"R": "minecraft:redstone",
+		"N": "minecraft:note_block"
+	},
+	"result": {
+		"id": "meiwaku:pa_console",
+		"count": 1
+	}
+}

@@ -1,0 +1,20 @@
+{
+	"multipart": [
+		{
+			"when": {
+				"ringing": "false"
+			},
+			"apply": {
+				"model": "meiwaku:block/alarm_clock"
+			}
+		},
+		{
+			"when": {
+				"ringing": "true"
+			},
+			"apply": {
+				"model": "meiwaku:block/alarm_clock_ringing"
+			}
+		}
+	]
+}

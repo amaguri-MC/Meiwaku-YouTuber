@@ -1,0 +1,20 @@
+{
+	"variants": {
+		"facing=north": {
+			"model": "meiwaku:block/elevator_panel",
+			"y": 0
+		},
+		"facing=east": {
+			"model": "meiwaku:block/elevator_panel",
+			"y": 90
+		},
+		"facing=south": {
+			"model": "meiwaku:block/elevator_panel",
+			"y": 180
+		},
+		"facing=west": {
+			"model": "meiwaku:block/elevator_panel",
+			"y": 270
+		}
+	}
+}

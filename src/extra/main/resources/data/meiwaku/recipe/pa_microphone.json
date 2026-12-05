@@ -1,0 +1,18 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		" I ",
+		" S ",
+		" R "
+	],
+	"key": {
+		"I": "minecraft:iron_ingot",
+		"S": "minecraft:stick",
+		"R": "minecraft:redstone"
+	},
+	"result": {
+		"id": "meiwaku:pa_microphone",
+		"count": 1
+	}
+}
