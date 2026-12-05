@@ -87,6 +87,61 @@ public final class NpcLines {
 		s(NpcRole.PEDESTRIAN, Reaction.LAUGH, "YouTuberだwww", "ネタにされてるwww");
 		s(NpcRole.PEDESTRIAN, Reaction.FLEE, "関わっちゃダメなやつだ！", "見なかったことにしよ…");
 		s(NpcRole.PEDESTRIAN, Reaction.SLIP_FALL, "道で転ぶとか恥ずい…");
+
+		// ---- 第2弾の役 ----
+		s(NpcRole.CONVENIENCE_CLERK, Reaction.STARTLED, "いらっしゃいま…うわっ！", "ほ、ホットスナックが！");
+		s(NpcRole.CONVENIENCE_CLERK, Reaction.ANGRY, "店内で騒がないでください！", "他のお客様の迷惑です！", "ドアで遊ばないで！");
+		s(NpcRole.CONVENIENCE_CLERK, Reaction.CHASE, "お客さーん！待ってー！", "ワンオペなのにー！");
+		s(NpcRole.CONVENIENCE_CLERK, Reaction.CALL_SECURITY, "警備員さん！コンビニです！", "ワンオペ限界です！至急！");
+		s(NpcRole.CONVENIENCE_CLERK, Reaction.LAUGH, "ぷっ…深夜テンションwww");
+
+		s(NpcRole.WAITER, Reaction.STARTLED, "お、お待たせし…うわっ！", "お皿が落ちるー！");
+		s(NpcRole.WAITER, Reaction.ANGRY, "ボタン連打はやめてください！", "お客様、他のお客様のご迷惑です！", "ドリンクバーで遊ばないで！");
+		s(NpcRole.WAITER, Reaction.CHASE, "お客様ー！お会計がまだですー！", "お待ちください、お客様ー！");
+		s(NpcRole.WAITER, Reaction.CALL_SECURITY, "ファミレスです！暴れるお客様が！", "応援お願いします、ホールです！");
+		s(NpcRole.WAITER, Reaction.SLIP_FALL, "お、お冷がぁ…！");
+
+		s(NpcRole.LIBRARIAN, Reaction.SCOLD, "図書館ではお静かに！", "他の利用者の迷惑です！", "本は静かに読むものです！", "ここは図書館ですよ！", "出て行きなさい！");
+		s(NpcRole.LIBRARIAN, Reaction.ANGRY, "しーっ！静かに！", "館内ではお静かに！", "音量メーターが赤ですよ！");
+		s(NpcRole.LIBRARIAN, Reaction.STARTLED, "し、静かに…ひっ！", "本が落ちる！");
+		s(NpcRole.LIBRARIAN, Reaction.EMBARRASSED, "つ、つい大声を…！");
+		s(NpcRole.LIBRARIAN, Reaction.LAUGH, "ふふっ…しーっ…");
+
+		s(NpcRole.STUDENT, Reaction.LAUGH, "先生に見つかるぞwww", "ウケるwww 動画撮ろうwww", "やばwww 神回www");
+		s(NpcRole.STUDENT, Reaction.STARTLED, "うわ、びっくりした！", "先生来た!?");
+		s(NpcRole.STUDENT, Reaction.EMBARRASSED, "え、みんな見てる…？", "は、恥ずかしい…");
+		s(NpcRole.STUDENT, Reaction.ANGRY, "授業中なんですけど！", "うるさーい！");
+		s(NpcRole.STUDENT, Reaction.FLEE, "先生ー！こいつですー！");
+		s(NpcRole.STUDENT, Reaction.SLIP_FALL, "いってぇ！体育マットどこ！");
+
+		s(NpcRole.PE_TEACHER, Reaction.SCOLD, "体育館は静かに使う！", "ふざけてると怪我するぞ！", "校庭10周行ってこい！", "ちゃんと準備運動しなさい！", "そこ！跳び箱で遊ぶな！");
+		s(NpcRole.PE_TEACHER, Reaction.ANGRY, "こらぁ！何してる！", "ピーッ！やめなさい！");
+		s(NpcRole.PE_TEACHER, Reaction.STARTLED, "うおっ！？", "ホイッスルが飛んだ！");
+		s(NpcRole.PE_TEACHER, Reaction.LAUGH, "はっはっは！元気だな！");
+
+		s(NpcRole.STATION_STAFF, Reaction.STARTLED, "ホームで何事だ！", "うわっ、電車が来るのに！");
+		s(NpcRole.STATION_STAFF, Reaction.ANGRY, "危険です！黄色い線の内側へ！", "駅構内での迷惑行為はおやめください！", "改札を通してください！");
+		s(NpcRole.STATION_STAFF, Reaction.CHASE, "お客様ー！止まってくださーい！", "電車に乗らないでー！");
+		s(NpcRole.STATION_STAFF, Reaction.CALL_SECURITY, "駅事務室です！応援を！", "駅構内で迷惑客です！");
+		s(NpcRole.STATION_STAFF, Reaction.LAUGH, "ぷっ…発車ベルが鳴ってるのにwww");
+
+		s(NpcRole.ARCADE_STAFF, Reaction.STARTLED, "筐体がー！", "ひっ、景品が！");
+		s(NpcRole.ARCADE_STAFF, Reaction.ANGRY, "筐体を揺らさないで！", "台を叩かないでください！", "メダルを拾ってー！");
+		s(NpcRole.ARCADE_STAFF, Reaction.CHASE, "台を壊さないでー！", "待てー！弁償してもらうぞ！");
+		s(NpcRole.ARCADE_STAFF, Reaction.CALL_SECURITY, "ゲーセンです！暴れてる人が！", "監視カメラに映ってます！警備室！");
+		s(NpcRole.ARCADE_STAFF, Reaction.LAUGH, "新記録ww やるなぁwww");
+
+		s(NpcRole.THEATER_STAFF, Reaction.STARTLED, "上映中ですよ…ひっ！", "うわっ、スクリーンが！");
+		s(NpcRole.THEATER_STAFF, Reaction.ANGRY, "上映中はお静かに！", "他のお客様の迷惑です！", "鑑賞のマナーを守ってください！");
+		s(NpcRole.THEATER_STAFF, Reaction.CHASE, "お客様ー！退場してくださーい！", "ポップコーンを置いてってー！");
+		s(NpcRole.THEATER_STAFF, Reaction.CALL_SECURITY, "シアターです！迷惑客が！", "上映を止めるわけには…警備室！");
+		s(NpcRole.THEATER_STAFF, Reaction.LAUGH, "ふふっ…今のは笑えるww");
+
+		s(NpcRole.PARK_VISITOR, Reaction.LAUGH, "噴水ー！？www", "すごい水柱www", "何あれwww 撮ろうwww", "ベンチから見ててよかったwww");
+		s(NpcRole.PARK_VISITOR, Reaction.STARTLED, "わっ！水が！", "びしょ濡れになる！");
+		s(NpcRole.PARK_VISITOR, Reaction.FLEE, "ひゃー！濡れるー！", "噴水が爆発したー！");
+		s(NpcRole.PARK_VISITOR, Reaction.ANGRY, "公園で何してるの！", "散歩の邪魔です！");
+		s(NpcRole.PARK_VISITOR, Reaction.EMBARRASSED, "み、見られてた…？");
 	}
 
 	/** 役 x 反応のセリフ一覧（重複なし、5個以上）。 */

@@ -25,12 +25,15 @@ BASE = {'stone': (125, 125, 125), 'smooth_stone': (158, 158, 158), 'stone_bricks
         'mud_bricks': (140, 105, 80), 'bricks': (150, 85, 70), 'nether_bricks': (60, 30, 35), 'prismarine': (99, 171, 158), 'sponge': (190, 190, 70),
         'lightning_rod': (200, 120, 90), 'chain': (60, 70, 80), 'end_rod': (240, 240, 240), 'scaffolding': (200, 170, 100), 'ladder': (170, 130, 80),
         'oak_sign': (162, 130, 78), 'white_banner': (235, 235, 235), 'cake': (240, 220, 220), 'bamboo_block': (200, 180, 70), 'composter': (110, 80, 40),
-        'smooth_sandstone': (222, 208, 160), 'cut_sandstone': (216, 203, 155), 'red_sandstone': (180, 100, 40), 'tuff': (110, 110, 100), 'calcite': (225, 225, 220)}
+        'ochre_froglight': (250, 220, 120), 'verdant_froglight': (160, 240, 170), 'pearlescent_froglight': (240, 170, 240), 'sand': (219, 207, 163), 'rail': (140, 120, 90), 'smooth_sandstone': (222, 208, 160), 'cut_sandstone': (216, 203, 155), 'red_sandstone': (180, 100, 40), 'tuff': (110, 110, 100), 'calcite': (225, 225, 220)}
 PROP = {'product_shelf': {'snack': (240, 150, 40), 'drink': (70, 170, 230), 'cola': (200, 30, 30), 'toy': (240, 100, 180),
                           'toilet_paper': (245, 245, 235), 'veggie': (70, 180, 60), 'appliance': (130, 140, 160), 'empty': (170, 140, 90)},
         'chair': (200, 150, 70), 'office_chair': (40, 40, 50), 'sofa': (200, 50, 70), 'school_chair': (210, 180, 110),
         'office_desk': (225, 205, 160), 'teacher_desk': (150, 100, 60), 'cash_register': (230, 230, 70), 'copy_machine': (235, 235, 240),
-        'cola_bottle': (220, 20, 30), 'whoopee_cushion': (255, 150, 200), 'banana_peel': (250, 230, 60), 'toy_spider': (30, 30, 30)}
+        'cola_bottle': (220, 20, 30), 'auto_door': (170, 220, 235), 'drink_bar': (60, 160, 220), 'call_button': (250, 60, 60),
+        'hot_snack_case': (240, 170, 60), 'ufo_catcher': (255, 120, 200), 'punching_machine': (230, 40, 40), 'medal_pusher': (250, 210, 40),
+        'movie_seat': (170, 20, 40), 'movie_screen': (20, 20, 24), 'ticket_gate': (110, 120, 130), 'vault_box': (150, 100, 60),
+        'gym_mat': (60, 110, 220), 'fountain_core': (120, 200, 255), 'noise_meter': (255, 230, 80), 'train_rail_marker': (255, 0, 255), 'whoopee_cushion': (255, 150, 200), 'banana_peel': (250, 230, 60), 'toy_spider': (30, 30, 30)}
 TRANSPARENT = ('glass', 'pane', 'iron_bars', 'water', 'ice')
 
 

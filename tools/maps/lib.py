@@ -29,6 +29,22 @@ def _fb(name, pr):
         return 'minecraft:iron_block'
     if name == 'cola_bottle':
         return 'minecraft:red_candle'
+    if name == 'movie_seat':
+        return 'minecraft:crimson_stairs[facing=%s,half=bottom]' % OPP[f]
+    if name == 'auto_door': return 'minecraft:light_gray_stained_glass'
+    if name == 'drink_bar': return 'minecraft:blast_furnace[facing=%s]' % f
+    if name == 'call_button': return 'minecraft:stone_button[face=floor,facing=north]'
+    if name == 'hot_snack_case': return 'minecraft:glass'
+    if name == 'ufo_catcher': return 'minecraft:pink_stained_glass'
+    if name == 'punching_machine': return 'minecraft:red_concrete'
+    if name == 'medal_pusher': return 'minecraft:yellow_concrete'
+    if name == 'movie_screen': return 'minecraft:black_concrete'
+    if name == 'ticket_gate': return 'minecraft:iron_bars'
+    if name == 'vault_box': return 'minecraft:brown_terracotta'
+    if name == 'gym_mat': return 'minecraft:blue_carpet'
+    if name == 'fountain_core': return 'minecraft:quartz_pillar[axis=y]'
+    if name == 'noise_meter': return 'minecraft:redstone_lamp'
+    if name == 'train_rail_marker': return 'minecraft:light[level=0]'
     if name == 'whoopee_cushion':
         return 'minecraft:pink_carpet'
     return 'minecraft:stone'
@@ -123,6 +139,9 @@ class Map:
         for p in pts:
             v += list(p)
         self.markers.append(('car_lane', '', v))
+
+    def train_marker(self, idx, x, y, z):
+        self.markers.append(('train_rail', '', [idx, x, y, z]))
 
     def exit(self, x, y, z):
         self.markers.append(('exit', '', [x, y, z]))

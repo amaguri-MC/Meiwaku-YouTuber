@@ -14,6 +14,16 @@
    "meiwaku:camera/sd_full"
   ]
  },
+ "camera.drone_prop": {
+  "sounds": [
+   "meiwaku:camera/drone_prop"
+  ]
+ },
+ "camera.drone_crash": {
+  "sounds": [
+   "meiwaku:camera/drone_crash"
+  ]
+ },
  "channel.coin": {
   "sounds": [
    "meiwaku:channel/coin"

@@ -3,7 +3,7 @@
 使い方: python3 tools/camera/gen_assets.py   （Pillow と ffmpeg が必要）
 縁取りは黒一色にせず、隣の色を暗くした同系色を自動で付ける。
 """
-import math, os, struct, subprocess, tempfile, wave
+import json, math, os, random, struct, subprocess, tempfile, wave
 from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -176,6 +176,133 @@ def write_ogg(name, samples):
                         os.path.join(d, name + '.ogg')], check=True)
 
 
+# ---- ドローン（item drone: 立体モデル JSON + テクスチャ + 音） ----
+SWATCH = {  # 16x16 のテクスチャを 4x4 のベタ塗りに分けて使う: 色名 -> (u, v)
+    'body': (0, 0, 0x3A3F4D), 'light': (4, 0, 0x6C7590), 'red': (8, 0, 0xE5192E), 'black': (12, 0, 0x15171C),
+    'lens': (0, 4, 0x1E3A7A), 'prop': (4, 4, 0xB9C0D0), 'yellow': (8, 4, 0xFFD21E), 'white': (12, 4, 0xF0F0F0),
+}
+
+
+def drone_texture():
+    img = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    for name, (u, v, c) in SWATCH.items():
+        shade = hexc(c)
+        for y in range(4):
+            for x in range(4):
+                # ほんの少し濃淡（ベタ塗りだと平板なので端を暗く）
+                k = 0.88 if (x in (0, 3) or y in (0, 3)) else 1.0
+                img.putpixel((u + x, v + y), (int(shade[0] * k), int(shade[1] * k), int(shade[2] * k), 255))
+    return img
+
+
+def box(frm, to, color, rot=None, faces=None):
+    u, v, _ = SWATCH[color]
+    el = {'from': [round(x, 3) for x in frm], 'to': [round(x, 3) for x in to], 'faces': {}}
+    for f in ('north', 'south', 'east', 'west', 'up', 'down'):
+        c = (faces or {}).get(f)
+        uu, vv, _ = SWATCH[c] if c else (u, v, 0)
+        el['faces'][f] = {'uv': [uu, vv, uu + 4, vv + 4], 'texture': '#0'}
+    if rot:
+        el['rotation'] = {'angle': rot, 'axis': 'y', 'origin': [8, 8, 8]}
+    return el
+
+
+def drone_model():
+    els = []
+    # 機体（南=+Z が前）
+    els.append(box((5, 6, 4.5), (11, 9, 11.5), 'body', faces={'up': 'light'}))
+    els.append(box((5.5, 9, 5), (10.5, 9.5, 10), 'light'))
+    els.append(box((6.5, 9.5, 4.5), (9.5, 10.2, 7), 'yellow'))          # 電池
+    els.append(box((6, 7, 11.5), (10, 8, 11.8), 'red'))                  # 前の目印（赤）
+    # ジンバルカメラ（下front）
+    els.append(box((6.8, 4.6, 10.5), (9.2, 6, 12.8), 'black', faces={'south': 'lens'}))
+    # アーム（X 字）
+    els.append(box((1.5, 7, 7.4), (14.5, 8.2, 8.6), 'light', rot=45))
+    els.append(box((1.5, 7, 7.4), (14.5, 8.2, 8.6), 'light', rot=-45))
+    # モーターとプロペラ（4隅）
+    d = 6.5 * math.cos(math.radians(45))
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cx, cz = 8 + sx * d, 8 + sz * d
+            front = sz > 0
+            els.append(box((cx - 1, 7, cz - 1), (cx + 1, 9.6, cz + 1), 'red' if front else 'black'))
+            els.append(box((cx - 2.6, 9.6, cz - 0.5), (cx + 2.6, 10, cz + 0.5), 'prop', faces={'up': 'white'}))
+            els.append(box((cx - 0.5, 9.6, cz - 2.6), (cx + 0.5, 9.9, cz + 2.6), 'prop', faces={'up': 'white'}))
+    # 着陸スキッド
+    for sx in (5.3, 10.7):
+        els.append(box((sx - 0.3, 3.2, 3.5), (sx + 0.3, 3.8, 12.5), 'black'))
+        els.append(box((sx - 0.3, 3.8, 5), (sx + 0.3, 6, 5.6), 'black'))
+        els.append(box((sx - 0.3, 3.8, 10.4), (sx + 0.3, 6, 11), 'black'))
+    disp = lambda rot, sc, tr=(0, 0, 0): {'rotation': list(rot), 'translation': list(tr), 'scale': [sc, sc, sc]}
+    return {
+        'textures': {'0': 'meiwaku:item/drone', 'particle': 'meiwaku:item/drone'},
+        'elements': els,
+        'gui_light': 'side',
+        'display': {
+            'gui': disp((30, 225, 0), 1.0, (0, -1, 0)),
+            'ground': disp((0, 0, 0), 0.6),
+            'fixed': disp((0, 0, 0), 1.0),
+            'thirdperson_righthand': disp((10, 0, 0), 0.5),
+            'firstperson_righthand': disp((10, 160, 0), 0.5, (0, 2, 0)),
+        },
+    }
+
+
+def hum(dur, freqs, vol=0.5, seed=1):
+    """つなぎ目のないブーンという音。周波数は 1/dur の整数倍にして位相をそろえる。"""
+    rnd = random.Random(seed)
+    n = int(SR * dur)
+    noise = [rnd.uniform(-1, 1) for _ in range(n)]
+    out = []
+    lp = 0.0
+    for i in range(n):
+        t = i / SR
+        s = 0.0
+        for k, f in enumerate(freqs):
+            s += math.sin(2 * math.pi * f * t) * (1.0 / (k + 1))
+            ph = (f * t) % 1.0
+            s += (2 * ph - 1.0) * 0.25 / (k + 1)
+        lp += 0.25 * (noise[i] - lp)  # ローパスのかかった風切りノイズ
+        out.append((s * 0.45 + lp * 0.5) * vol)
+    # 周波数が 1/dur の整数倍なので正弦波は継ぎ目なし。ノイズだけ末尾を先頭へクロスフェード
+    fade = int(SR * 0.03)
+    for i in range(fade):
+        a = i / fade
+        out[n - fade + i] = out[n - fade + i] * (1 - a) + out[i] * a
+    return out
+
+
+def crash_sound():
+    rnd = random.Random(7)
+    dur = 0.9
+    n = int(SR * dur)
+    out = []
+    lp = 0.0
+    for i in range(n):
+        t = i / SR
+        lp += 0.35 * (rnd.uniform(-1, 1) - lp)
+        thud = math.sin(2 * math.pi * (90 - 50 * t) * t) * math.exp(-t * 7)
+        crack = rnd.uniform(-1, 1) * math.exp(-t * 28)
+        # 金属のガチャガチャ（高めの減衰する音をいくつか）
+        metal = 0.0
+        for k, (f, t0) in enumerate(((1900, 0.02), (2650, 0.07), (1250, 0.13), (3100, 0.21))):
+            if t > t0:
+                metal += math.sin(2 * math.pi * f * (t - t0)) * math.exp(-(t - t0) * 30) * 0.25
+        out.append((thud * 0.9 + crack * 0.6 + lp * math.exp(-t * 9) * 0.5 + metal) * 0.7)
+    return out
+
+
+def drone_assets():
+    tex = os.path.join(RES, 'textures', 'item')
+    drone_texture().save(os.path.join(tex, 'drone.png'))
+    with open(os.path.join(RES, 'models', 'item', 'drone.json'), 'w', encoding='utf-8') as f:
+        json.dump(drone_model(), f, ensure_ascii=False, indent='\t')
+        f.write('\n')
+    # 0.5 秒ちょうど（10 tick）。周波数は 2 の倍数 Hz で位相がそろう
+    write_ogg('drone_prop', hum(0.5, (120, 240, 362 - 2)))
+    write_ogg('drone_crash', crash_sound())
+
+
 def main():
     tex = os.path.join(RES, 'textures', 'item')
     os.makedirs(tex, exist_ok=True)
@@ -188,6 +315,7 @@ def main():
     write_ogg('rec_stop', beep(1480, 0.07) + silence(0.04) + beep(1110, 0.10))
     # SD満杯: ブブー
     write_ogg('sd_full', buzz(150, 0.16) + silence(0.07) + buzz(150, 0.42))
+    drone_assets()
     print('generated into', RES)
 
 

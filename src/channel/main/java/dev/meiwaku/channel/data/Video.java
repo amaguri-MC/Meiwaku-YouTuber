@@ -24,7 +24,7 @@ public final class Video {
 			Codec.INT.optionalFieldOf("color", 0xFFFFFF).forGetter(Comment::color)
 		).apply(i, Comment::new));
 
-		public static Comment of(CommentGenerator.Comment c) { return new Comment(c.name(), c.text(), c.tick(), c.appear(), c.color()); }
+		public static Comment of(CommentGenerator.Comment c) { return new Comment(c.name(), c.text(), c.tick(), c.appearAge(), c.color()); }
 	}
 
 	public static final Codec<Video> CODEC = RecordCodecBuilder.create(i -> i.group(

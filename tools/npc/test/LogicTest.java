@@ -90,6 +90,40 @@ public class LogicTest {
 		check(ReactionRules.adapt(NpcRole.SHOPPER, Reaction.CHASE) == Reaction.ANGRY, "adapt chase");
 		check(ReactionRules.adapt(NpcRole.SECURITY, Reaction.CHASE) == Reaction.CHASE, "adapt chase sec");
 		check(ReactionRules.adapt(NpcRole.TEACHER, Reaction.SCOLD) == Reaction.SCOLD, "adapt scold");
+		// 7b. 新しい役の CHASE/SCOLD の担当
+		for (NpcRole r : new NpcRole[] {NpcRole.CONVENIENCE_CLERK, NpcRole.WAITER, NpcRole.ARCADE_STAFF, NpcRole.THEATER_STAFF, NpcRole.STATION_STAFF})
+			check(ReactionRules.adapt(r, Reaction.CHASE) == Reaction.CHASE && ReactionRules.adapt(r, Reaction.CALL_SECURITY) == Reaction.CALL_SECURITY, "staff chase " + r);
+		for (NpcRole r : new NpcRole[] {NpcRole.LIBRARIAN, NpcRole.PE_TEACHER})
+			check(ReactionRules.adapt(r, Reaction.SCOLD) == Reaction.SCOLD, "scold " + r);
+		for (NpcRole r : new NpcRole[] {NpcRole.STUDENT, NpcRole.PARK_VISITOR}) {
+			check(ReactionRules.adapt(r, Reaction.CHASE) == Reaction.ANGRY, "no chase " + r);
+			check(ReactionRules.adapt(r, Reaction.SCOLD) == Reaction.ANGRY, "no scold " + r);
+		}
+		// 7c. 舞台系の反応の例
+		for (int i = 0; i < 200; i++) {
+			var d = ReactionRules.decide(PrankType.LIBRARY_NOISE, NpcRole.SHOPPER, false, 3, 14, new Random(i));
+			check(d == null || d.first() == Reaction.ANGRY || d.first() == Reaction.STARTLED, "library noise customer");
+			var m = ReactionRules.decide(PrankType.MOVIE_DISTURB, NpcRole.PARK_VISITOR, false, 3, 14, new Random(i));
+			check(m == null || m.first() == Reaction.ANGRY || m.first() == Reaction.STARTLED, "movie disturb customer");
+			var f = ReactionRules.decide(PrankType.FOUNTAIN_GEYSER, NpcRole.PARK_VISITOR, false, 3, 16, new Random(i));
+			check(f == null || f.first() == Reaction.LAUGH || f.first() == Reaction.FLEE || f.first() == Reaction.STARTLED, "fountain park");
+		}
+		boolean libScold = false;
+		for (int i = 0; i < 50; i++) {
+			var d = ReactionRules.decide(PrankType.LIBRARY_NOISE, NpcRole.LIBRARIAN, false, 1, 14, new Random(i));
+			libScold |= d != null && d.then() == Reaction.SCOLD;
+		}
+		check(libScold, "librarian scolds");
+		// 7d. 隠れ・変装中は追わない
+		java.util.UUID u = java.util.UUID.randomUUID();
+		check(ReactionRules.canPursue(NpcRole.SECURITY, u), "pursue normal");
+		dev.meiwaku.core.PlayerStatus.setHidden(u, true);
+		check(!ReactionRules.canPursue(NpcRole.TEACHER, u) && !ReactionRules.canPursue(NpcRole.SECURITY, u), "hidden not pursued");
+		dev.meiwaku.core.PlayerStatus.setHidden(u, false);
+		dev.meiwaku.core.PlayerStatus.setDisguise(u, "CLERK");
+		check(!ReactionRules.canPursue(NpcRole.CLERK, u) && !ReactionRules.canPursue(NpcRole.SECURITY, u) && !ReactionRules.canPursue(NpcRole.WAITER, u), "disguised not pursued by staff");
+		check(ReactionRules.canPursue(NpcRole.TEACHER, u), "teacher still scolds disguised");
+		dev.meiwaku.core.PlayerStatus.setDisguise(u, null);
 		// 8. スキンパス
 		for (NpcRole role : NpcRole.values()) {
 			check(NpcSkins.count(role) >= 3, "skins >=3 " + role);

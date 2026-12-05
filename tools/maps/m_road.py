@@ -24,12 +24,31 @@ SHOPS = {
     'hair': ('white', 'red', 'cyan', 'tables', ['HAIR'], 'red'),
     'sushi': ('light_blue', 'white', 'blue', 'stools', ['SUSHI'], 'white'),
 }
-N_SHOPS = [(0, 20, 'bar'), (21, 41, 'bakery'), (54, 76, 'cafe'), (77, 99, 'mart'), (100, 121, 'ramen'), (134, 159, 'game')]
-S_SHOPS = [(0, 29, 'drug'), (42, 69, 'sushi'), (70, 97, 'book'), (110, 134, 'hair'), (135, 159, 'cafe')]
+def make_shops(gaps, w, types):
+    """広場（gaps）を除いた区間を 20〜30 幅の店に割る。"""
+    segs, x = [], 0
+    for a, b in sorted(gaps) + [(w + 1, w + 1)]:
+        if a - 1 - x + 1 >= 14:
+            segs.append((x, a - 1))
+        x = b + 1
+    out, i = [], 0
+    for a, b in segs:
+        n = max(1, round((b - a + 1) / 25))
+        wd = (b - a + 1) // n
+        for k in range(n):
+            x0 = a + k * wd
+            x1 = b if k == n - 1 else x0 + wd - 1
+            out.append((x0, x1, types[i % len(types)])); i += 1
+    return out
 
 
-def build():
-    m = Map('road', W, H, D)
+def build(name='road', gaps_n=None, gaps_s=None):
+    global GAPS_N, GAPS_S
+    GAPS_N = gaps_n if gaps_n is not None else [(42, 53), (122, 133)]
+    GAPS_S = gaps_s if gaps_s is not None else [(30, 41), (98, 109), (143, 154)]
+    N_SHOPS = make_shops(GAPS_N, W, ['bar', 'bakery', 'cafe', 'mart', 'ramen', 'game', 'book'])
+    S_SHOPS = make_shops(GAPS_S, W, ['drug', 'sushi', 'book', 'hair', 'cafe', 'bakery', 'ramen'])
+    m = Map(name, W, H, D)
     m.anchor = (80, 1, 33)
     R = m.rng
     gray = sp('gray_concrete'); white = sp('white_concrete'); yel = sp('yellow_concrete')

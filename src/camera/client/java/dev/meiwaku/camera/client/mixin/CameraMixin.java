@@ -1,6 +1,8 @@
 package dev.meiwaku.camera.client.mixin;
 
 import dev.meiwaku.camera.SelfieMath;
+import dev.meiwaku.camera.client.DroneClient;
+import dev.meiwaku.camera.drone.DroneEntity;
 import dev.meiwaku.camera.client.SelfieClient;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -37,6 +39,12 @@ public abstract class CameraMixin {
 
 	@Inject(method = "alignWithEntity", at = @At("RETURN"))
 	private void meiwaku$selfie(float partialTicks, CallbackInfo ci) {
+		if (DroneClient.controlling() && this.entity instanceof DroneEntity) {
+			// ドローン視点: 位置はドローン実体（バニラが設定済み）、向きは操縦者のマウス操作
+			var self = Minecraft.getInstance().player;
+			if (self != null) this.setRotation(self.getViewYRot(partialTicks), self.getViewXRot(partialTicks));
+			return;
+		}
 		if (!SelfieClient.isActive() || this.entity == null || this.level == null) return;
 		if (this.entity != Minecraft.getInstance().player) return;
 		Vec3 eye = this.entity.getEyePosition(partialTicks);

@@ -2,6 +2,6 @@
 	"required": true,
 	"package": "dev.meiwaku.camera.client.mixin",
 	"compatibilityLevel": "JAVA_25",
-	"client": ["CameraMixin"],
+	"client": ["CameraMixin", "KeyboardInputMixin"],
 	"injectors": { "defaultRequire": 1 }
 }

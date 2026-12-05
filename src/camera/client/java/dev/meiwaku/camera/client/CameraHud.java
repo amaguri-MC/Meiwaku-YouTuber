@@ -1,6 +1,7 @@
 package dev.meiwaku.camera.client;
 
 import dev.meiwaku.camera.TimeFmt;
+import dev.meiwaku.camera.drone.DroneMath;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -56,6 +57,8 @@ public final class CameraHud implements HudElement {
 			sdBar(g, font, w, top, t);
 		}
 
+		if (DroneClient.controlling()) droneHud(g, font, w, h, t);
+
 		int cx = w / 2;
 		int y = top;
 		if (selfie) {
@@ -70,6 +73,25 @@ public final class CameraHud implements HudElement {
 			int tw = (int) (font.width(s) * 1.0F);
 			thickText(g, font, s, cx - tw / 2, y, 1.0F, WHITE, BLUE);
 		}
+	}
+
+	/** 下中央: ドローンの電池・高度・距離。 */
+	private static void droneHud(GuiGraphicsExtractor g, Font font, int w, int h, long t) {
+		int barW = 120, barH = 10;
+		int x = w / 2 - barW / 2;
+		int y = h - 70;
+		String title = Component.translatable("meiwaku.camera.hud.drone").getString();
+		thickText(g, font, title, w / 2 - (int) (font.width(title) * 1.5F) / 2, y - 24, 1.5F, WHITE, GREEN);
+		float frac = DroneMath.batteryFraction(DroneClient.battery());
+		g.fill(x - 2, y - 2, x + barW + 2, y + barH + 2, INK);
+		g.fill(x - 1, y - 1, x + barW + 1, y + barH + 1, WHITE);
+		g.fill(x, y, x + barW, y + barH, 0xFF3A3A44);
+		int color = frac > 0.5F ? GREEN : frac > 0.2F ? YELLOW : ((t / 5) % 2 == 0 ? RED : 0xFF8A1020);
+		g.fill(x, y, x + Math.round(barW * frac), y + barH, color);
+		String stats = Component.translatable("meiwaku.camera.hud.drone_stats", DroneClient.height(), DroneClient.distance(), (int) DroneMath.MAX_RANGE).getString();
+		thickText(g, font, stats, w / 2 - font.width(stats) / 2, y + 16, 1.0F, WHITE, BLUE);
+		String back = Component.translatable("meiwaku.camera.hud.drone_back").getString();
+		thickText(g, font, back, w / 2 - font.width(back) / 2, y + 28, 1.0F, WHITE, INK);
 	}
 
 	/** 右上: SD 残り時間のバー。 */
