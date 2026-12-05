@@ -623,37 +623,52 @@ def cinema():
     for x in range(30, 35): m.put(x, 1, 27, P('sofa', facing='north'))
     for (x, z) in [(4, 20), (36, 20), (4, 28), (36, 28)]:
         m.put(x, 1, z, sp('potted_fern'))
-    # シアター z 3..18: スクリーン z=3、座席は北向き、後ろほど高い
+    # シアター z 3..18: スクリーン z=3。座席は北向きで、後ろほど高い（1列ごとに1段）。
+    # 出入口は前方の両脇の廊下（x3-4 と x35-36、床の高さ0）から入り、中央の階段通路（x20-21）で後ろへ上がる。
     m.fill(3, 0, 3, 36, 0, 18, sp('black_wool'))
     m.fill(8, 3, 3, 31, 8, 3, sp('black_concrete'))
     for x in range(7, 33):
         for y in range(2, 10):
             if x in (7, 32) or y in (2, 9):
-                m.put(x, y, 4, P('movie_screen', facing='south')) if (x + y) % 1 == 0 else None
+                m.put(x, y, 4, P('movie_screen', facing='south'))
     for y in range(3, 9):
         m.put(6, y, 4, sp('red_wool')); m.put(33, y, 4, sp('red_wool'))
+    XS = list(range(5, 20)) + list(range(22, 35))
     for r in range(6):
         z = 7 + 2 * r
         for zz in (z, z + 1):
-            for x in range(3, 37):
+            for x in range(5, 35):
+                if x in (20, 21):
+                    continue
                 m.fill(x, 0, zz, x, r, zz, sp('red_wool') if x % 2 else sp('black_wool'))
-        for x in list(range(5, 20)) + list(range(22, 36)):
+        for x in XS:
             m.put(x, r + 1, z, P('movie_seat', facing='north'))
-    for r in range(6):                                                         # 中央の階段通路
+        for x in (20, 21):                                                # 階段通路: 1列目のマスが階段、2マス目が踊り場
+            if r > 0:
+                m.fill(x, 0, z, x, r - 1, z, sp('gray_concrete'))
+            m.put(x, r, z, sp('quartz_stairs', facing='south', half='bottom', shape='straight'))
+            m.fill(x, 0, z + 1, x, r, z + 1, sp('gray_concrete'))
+        for x in (19, 22):                                                # 通路灯（段の側面）
+            pass
+    for r in range(6):                                                    # 通路灯: 各列の通路ぎわの床に埋め込み
         z = 7 + 2 * r
-        for x in (20, 21):
-            for zz in (z, z + 1):
-                m.fill(x, 0, zz, x, r, zz, sp('gray_concrete'))
-    for x in (20, 21):
-        for r in range(6):
-            z = 7 + 2 * r
-            m.put(x, r + 1, z, sp('smooth_quartz_slab', type='bottom'))
+        m.put(19, r, z + 1, sp('sea_lantern')); m.put(22, r, z + 1, sp('sea_lantern'))
     for x in range(5, 36, 6): m.put(x, 10, 10, sp('shroomlight')); m.put(x, 10, 15, sp('shroomlight'))
+    # 後方の壁の出入口（前方の脇廊下へ）を作り直す: 後壁 z=19 は x3-4 と x35-36 だけ開ける
+    for x in range(3, 38):
+        for y in range(1, 9):
+            m.put(x, y, 19, sp('black_concrete'))
+    m.clear(3, 1, 19, 4, 4, 19); m.clear(35, 1, 19, 36, 4, 19)
+    m.fill(3, 4, 19, 4, 4, 19, sp('green_concrete', ) if False else AIR)
+    for x in (3, 4, 35, 36):                                              # 廊下の床（高さ0）
+        m.fill(x, 0, 3, x, 0, 19, sp('red_wool'))
+        m.fill(x, 1, 5, x, 5, 18, AIR)
+    m.put(3, 5, 19, sp('verdant_froglight', axis='y')); m.put(36, 5, 19, sp('verdant_froglight', axis='y'))   # 非常口灯
     for (x, z) in [(10, 5), (30, 5)]:
         m.put(x, 1, z, sp('sea_lantern'))
     for (x, z) in [(8, 22), (12, 22), (14, 22), (30, 22)]:
         m.npc('THEATER_STAFF', x, 1, z, 2)
-    m.npc('THEATER_STAFF', 20, 1, 17, 3)
+    m.npc('THEATER_STAFF', 20, 1, 8, 3)
     for (x, z, r) in [(8, 7, 0), (10, 9, 1), (12, 11, 2), (26, 11, 2), (30, 13, 3), (24, 9, 1), (9, 15, 4), (28, 17, 5)]:
         m.npc('SHOPPER', x, r + 1, z, 1)
     for (x, z) in [(10, 26), (16, 26), (22, 26), (31, 26), (7, 26)]:

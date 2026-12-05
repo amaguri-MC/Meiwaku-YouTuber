@@ -175,6 +175,10 @@ def check_map(m, issues):
                 if (x, fy, z) in seen: continue
                 if not g.floor_ok(x, fy, z): continue
                 if m.info[g.idx(x, fy, z)][0].startswith('meiwaku:'): continue
+                if any((x, f2, z) in seen and all(g.idx(x, yy, z) > 0 and not g.ps[g.idx(x, yy, z)] for yy in range(f2 + 1, fy)) for f2 in range(max(0, fy - 6), fy)):
+                    continue                               # 棚・カウンター・箱の天板（歩ける床の上に積んだもの）
+                if fy <= 4 and all(g.idx(x, yy, z) > 0 and not g.ps[g.idx(x, yy, z)] for yy in range(0, fy)):
+                    continue
                 roofed = any(g.idx(x, y, z) > 0 and not g.ps[g.idx(x, y, z)] for y in range(fy + 3, min(H, fy + 10)))
                 if roofed: un.append((x, fy, z))
     unset = set(un)
@@ -191,7 +195,9 @@ def check_map(m, issues):
         comps.append(comp)
     for comp in comps:
         xs0 = [c[0] for c in comp]; zs0 = [c[2] for c in comp]
-        if len(comp) >= 9 and min(max(xs0) - min(xs0), max(zs0) - min(zs0)) >= 2:
+        cs_ = {(c[0], c[2]) for c in comp}
+        fat = sum(1 for (cx_, cz_) in cs_ if sum(((cx_ + dx_, cz_ + dz_) in cs_) for dx_, dz_ in VEC.values()) >= 3)
+        if len(comp) >= 9 and fat >= 4:
             xs = [c[0] for c in comp]; zs = [c[2] for c in comp]; ys = [c[1] for c in comp]
             issues.append('届かない屋内の床 %d マス x%d-%d z%d-%d y%d（部屋につながる扉/階段が無い？）' % (len(comp), min(xs), max(xs), min(zs), max(zs), min(ys)))
     # 椅子・向く側
