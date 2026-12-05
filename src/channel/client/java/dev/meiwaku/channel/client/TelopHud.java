@@ -36,6 +36,7 @@ final class TelopHud implements HudElement {
 			case Telop.BAN -> 0xFF111111;
 			case Telop.UNBAN -> Ui.GREEN;
 			case Telop.MONEY -> Ui.ORANGE;
+			case Telop.WARN -> 0xFFE8590C;
 			default -> Ui.BLUE;
 		};
 	}
@@ -47,7 +48,8 @@ final class TelopHud implements HudElement {
 			case Telop.SUBS -> "祝";
 			case Telop.UPLOADED -> "完了";
 			case Telop.BAN -> "緊急";
-			case Telop.UNBAN -> "解除";
+			case Telop.UNBAN -> "好感度";
+			case Telop.WARN -> "警告";
 			default -> "お知らせ";
 		};
 	}

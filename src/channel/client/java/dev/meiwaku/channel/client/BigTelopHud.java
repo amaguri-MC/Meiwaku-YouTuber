@@ -42,9 +42,10 @@ final class BigTelopHud implements HudElement {
 		int a = (int) (0x99 * vis);
 		g.fill(0, 0, w, h, (a << 24) | 0x100820);
 
-		int band = kind == Celebrate.GOLD ? Ui.YELLOW : kind == Celebrate.SILVER ? 0xFFB8C4D8 : Ui.RED;
-		int textColor = kind == Celebrate.START ? Ui.YELLOW : Ui.WHITE;
-		int outline = kind == Celebrate.START ? 0xFF5A0F0C : kind == Celebrate.GOLD ? 0xFF8A5A00 : 0xFF2B3550;
+		int band0 = kind == Celebrate.GOLD ? Ui.YELLOW : kind == Celebrate.SILVER ? 0xFFB8C4D8 : Ui.RED;
+		int band = kind == Celebrate.BAN ? 0xFF111111 : band0;
+		int textColor = kind == Celebrate.START || kind == Celebrate.BAN ? Ui.YELLOW : Ui.WHITE;
+		int outline = kind == Celebrate.BAN ? 0xFF3A0A0A : kind == Celebrate.START ? 0xFF5A0F0C : kind == Celebrate.GOLD ? 0xFF8A5A00 : 0xFF2B3550;
 		int bh = (int) (64 * easeOutBack(fadeIn) * (1.0 - fadeOut));
 		int cy = h / 2 - 6;
 		if (bh > 4) {
@@ -53,7 +54,7 @@ final class BigTelopHud implements HudElement {
 		}
 		// 紙吹雪（原色の細片が降る）
 		double t = age / 1000.0;
-		for (int i = 0; i < 110; i++) {
+		for (int i = 0; i < (kind == Celebrate.BAN ? 0 : 110); i++) {
 			double x = hash(i, 1) * w + Math.sin(t * 2.5 + i) * 10;
 			double y = (t * (40 + hash(i, 2) * 70) + hash(i, 3) * h) % (h + 12) - 6;
 			int cw = 3 + (i % 2), ch = 5 - (i % 2);

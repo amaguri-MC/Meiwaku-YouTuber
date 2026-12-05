@@ -94,7 +94,10 @@ def main():
             k2 = 'item.meiwaku.' + n
             (ok if k2 in lang else ng)(f'item {n}: lang {k2}')
         rp = os.path.join(DATA, 'recipe', n + '.json')
-        (ok if os.path.exists(rp) else ng)(f'item {n}: recipe')
+        if n == 'trash_bag':
+            ok('item trash_bag: レシピ無し（ショップで 50 円。channel の ShopCatalog に ID meiwaku:trash_bag を登録）')
+        else:
+            (ok if os.path.exists(rp) else ng)(f'item {n}: recipe')
         # 装備
         if n in ('staff_uniform', 'cardboard_box'):
             ep = os.path.join(ASSETS, 'equipment', n + '.json')

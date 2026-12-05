@@ -29,6 +29,8 @@ public final class ExtraItems {
 	public static final Item CARDBOARD_BOX = reg("cardboard_box", Item::new, new Item.Properties().stacksTo(1)
 		.component(DataComponents.EQUIPPABLE, Equippable.builder(EquipmentSlot.HEAD).setAsset(asset("cardboard_box")).build()));
 	public static final Item SLIME_BUCKET = reg("slime_bucket", SlimeBucketItem::new, new Item.Properties().stacksTo(8));
+	/** ゴミ袋（ショップで 50 円。スタート時には渡さない）。 */
+	public static final Item TRASH_BAG = reg("trash_bag", Item::new, new Item.Properties().stacksTo(16));
 	public static final Item SMOKE_BOMB = reg("smoke_bomb", SmokeBombItem::new, new Item.Properties().stacksTo(16));
 	public static final Item ROLLING_CHAIR = reg("rolling_chair", RollingChairItem::new, new Item.Properties().stacksTo(4));
 

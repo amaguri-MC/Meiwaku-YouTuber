@@ -7,11 +7,13 @@ from PIL import Image, ImageDraw, ImageFont
 from lib import ASSETS, TASKDIR, mk
 import preview
 
-FLAT = ['pa_microphone', 'staff_uniform', 'slime_bucket', 'smoke_bomb']
+FLAT = ['pa_microphone', 'staff_uniform', 'slime_bucket', 'smoke_bomb', 'trash_bag']
 MODELS = [('block', 'pa_console', '放送卓 pa_console'), ('block', 'elevator_panel', '操作盤 elevator_panel'),
           ('block', 'alarm_clock', '目覚まし alarm_clock'), ('block', 'alarm_clock_ringing', '鳴動中 (ringing=true)'),
           ('item', 'rolling_chair', '椅子 rolling_chair'), ('item', 'cardboard_box', '段ボール箱 cardboard_box'),
-          ('block', 'slime_floor', 'スライム床 slime_floor')]
+          ('block', 'slime_floor', 'スライム床 slime_floor'),
+          ('block', 'trash_can', '空き缶 trash kind=can'), ('block', 'trash_paper', '紙くず kind=paper'),
+          ('block', 'trash_bottle', 'ペットボトル kind=bottle'), ('block', 'trash_snack', 'お菓子の袋 kind=snack')]
 FONT = '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc'
 
 

@@ -2,7 +2,7 @@
 import os, json
 from PIL import Image, ImageDraw, ImageFont
 from lib import ASSETS, TASKDIR, mk
-import preview
+import preview, gen_cart
 
 FLAT = ['mentos', 'cola', 'whoopee_cushion', 'banana_peel', 'toy_spider', 'air_horn', 'party_popper',
         'paint_balloon', 'megaphone', 'fire_extinguisher']
@@ -27,10 +27,10 @@ def main():
             im.paste(t, (x + 16, y + 8), t)
         else:
             if model == '@item':
-                path = os.path.join(ASSETS, 'models', 'item', 'shopping_cart.json')
+                r = gen_cart.render_tile(104)
             else:
                 path = os.path.join(ASSETS, 'models', 'block', model + '.json')
-            r = preview.render_model(path, size=104, rot=2)
+                r = preview.render_model(path, size=104, rot=2)
             im.paste(r, (x + 4, y + 2), r)
         d.text((x + 6, y + cell - 2), ident if (kind == 'item' or model == '@item') else model, fill=(255, 255, 255, 255), font=font)
     im.save(mk(os.path.join(TASKDIR, 'sheet.png')))

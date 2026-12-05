@@ -156,6 +156,26 @@ public class LogicTest {
 		cw = new dev.meiwaku.npc.logic.CarWait();
 		for (int t = 0; t < 150; t++) cw.tick("npc1", dev.meiwaku.npc.logic.CarWait.Kind.NPC, true);
 		check(cw.tick("npc1", dev.meiwaku.npc.logic.CarWait.Kind.NPC, false) == dev.meiwaku.npc.logic.CarWait.Action.NONE && cw.waited() == 0, "wait resets when moving");
+		// 7g. 良いこと: 周りの NPC は好意的（LAUGH）で驚かない。お礼・頼みのセリフは5個以上
+		for (PrankType t : new PrankType[] {PrankType.TRASH_PICKUP, PrankType.HELP_NPC, PrankType.CLEANUP}) {
+			check(ReactionRules.isGood(t), "isGood " + t);
+			for (NpcRole role : NpcRole.values()) {
+				for (int i = 0; i < 100; i++) {
+					for (boolean v : new boolean[] {false, true}) {
+						var d = ReactionRules.decide(t, role, v, 3, 12, rnd);
+						check(d == null ? !v : (d.first() == Reaction.LAUGH && d.then() == null), "good deed -> laugh only: " + t + "/" + role);
+					}
+				}
+			}
+		}
+		check(!ReactionRules.isGood(PrankType.SLIP), "slip is not good");
+		check(NpcLines.PRAISE.length >= 5 && NpcLines.ASK_LOST.length >= 5 && NpcLines.ASK_DELIVER.length >= 5
+			&& NpcLines.ASK_GUIDE.length >= 5 && NpcLines.REMIND.length >= 5 && NpcLines.REQUEST_FAIL.length >= 5, "favor lines >= 5");
+		for (NpcRole role : NpcRole.values()) {
+			var tp = NpcLines.thanksPool(role);
+			check(tp.size() >= 5 && tp.stream().distinct().count() == tp.size(), "thanks pool " + role);
+			for (String l : tp) check(l.length() <= 24, "thanks too long: " + l);
+		}
 		// 8. スキンパス
 		for (NpcRole role : NpcRole.values()) {
 			check(NpcSkins.count(role) >= 3, "skins >=3 " + role);

@@ -75,6 +75,10 @@ def main():
              'Mixin: **使っていない**（`meiwaku.extra.mixins.json` / `meiwaku.extra.client.mixins.json` は空のまま）。main から `net.minecraft.client.*` の参照なし（描画は src/extra/client の ExtraClient / RollingChairRenderer のみ）。', '',
              '## メンバー照合']
     checks = [
+        ('net.fabricmc.fabric.api.event.player.UseBlockCallback', r'interact\('),
+        ('net.minecraft.world.level.block.state.StateHolder', r'getProperties|getValue\('),
+        ('net.minecraft.world.level.block.state.properties.Property', r'getName'),
+        ('net.minecraft.core.DefaultedRegistry', r'getKey\(T\)'),
         ('net.minecraft.world.item.Item$Properties', r'component\(|stacksTo|setId|useBlockDescriptionPrefix'),
         ('net.minecraft.world.item.equipment.Equippable', r'builder\(net\.minecraft\.world\.entity\.EquipmentSlot\)'),
         ('net.minecraft.world.item.equipment.Equippable$Builder', r'setAsset\('),

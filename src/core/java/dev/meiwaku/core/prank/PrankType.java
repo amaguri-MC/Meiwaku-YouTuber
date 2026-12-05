@@ -3,7 +3,7 @@ package dev.meiwaku.core.prank;
 /**
  * 撮れ高になる出来事の種類（MC非依存）。録画中のカメラに映ると「タグ」として動画に残り、
  * channel 担当が再生数・コメントに変える。
- * score = 基礎点（1回あたり）。flame = 炎上度（悪質さ。高いほど伸びるが炎上・BANに近づく）。
+ * score = 基礎点（1回あたり）。flame = 炎上度（悪質さ。高いほど伸びるが炎上・BANに近づく。マイナスは好感度回復＝炎上度が下がる）。
  * reaction = NPC の反応から出る出来事か（npc 担当はこれに反応し直さない＝無限連鎖防止）。
  */
 public enum PrankType {
@@ -66,7 +66,11 @@ public enum PrankType {
 	MOVIE_DISTURB("上映中に大騒ぎ", 110, 2, false),
 	GYM_STUNT("体育館で大技", 90, 0, false),
 	TRAIN_RIDE("電車で迷惑行為", 100, 2, false),
-	TICKET_GATE_JAM("改札で引っかかる", 70, 0, false);
+	TICKET_GATE_JAM("改札で引っかかる", 70, 0, false),
+	// --- 好感度回復（flame がマイナス＝炎上度を下げる。動画に映ってアップされた時だけ効く） ---
+	TRASH_PICKUP("ゴミ拾い", 30, -6, false),
+	HELP_NPC("人助け", 80, -15, false),
+	CLEANUP("散らかした物を片付け", 25, -4, false);
 
 	public final String label;
 	public final int score;

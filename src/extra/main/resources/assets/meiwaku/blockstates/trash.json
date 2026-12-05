@@ -1,0 +1,16 @@
+{
+	"variants": {
+		"kind=can": {
+			"model": "meiwaku:block/trash_can"
+		},
+		"kind=paper": {
+			"model": "meiwaku:block/trash_paper"
+		},
+		"kind=bottle": {
+			"model": "meiwaku:block/trash_bottle"
+		},
+		"kind=snack": {
+			"model": "meiwaku:block/trash_snack"
+		}
+	}
+}

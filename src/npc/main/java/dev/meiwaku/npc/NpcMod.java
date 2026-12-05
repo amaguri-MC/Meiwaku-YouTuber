@@ -17,5 +17,6 @@ public final class NpcMod implements ModInitializer {
 		NpcApi.set(new NpcApiImpl());
 		PrankEvents.register(NpcReactions::onPrank);
 		CommandRegistrationCallback.EVENT.register(NpcCommands::register);
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(NpcFavors::tick);
 	}
 }

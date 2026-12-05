@@ -46,7 +46,7 @@ public final class ChannelPayloads {
 
 	/** S2C: 画面右に出るバラエティ風テロップ。kind は {@link Telop} の定数。 */
 	public record Telop(String text, int kind) implements CustomPacketPayload {
-		public static final int VIEWS = 0, TREND = 1, SUBS = 2, MONEY = 3, UPLOADED = 4, BAN = 5, UNBAN = 6, INFO = 7;
+		public static final int VIEWS = 0, TREND = 1, SUBS = 2, MONEY = 3, UPLOADED = 4, BAN = 5, UNBAN = 6, INFO = 7, WARN = 8;
 		public static final CustomPacketPayload.Type<Telop> TYPE = new CustomPacketPayload.Type<>(Meiwaku.id("channel_telop"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, Telop> CODEC = StreamCodec.of(
 			(buf, p) -> { buf.writeUtf(p.text, 120); buf.writeVarInt(p.kind); },
@@ -58,7 +58,7 @@ public final class ChannelPayloads {
 
 	/** S2C: 画面いっぱいの大テロップ（デビュー・再生ボタン授与）。紙吹雪つき。 */
 	public record Celebrate(String title, String sub, int kind) implements CustomPacketPayload {
-		public static final int START = 0, SILVER = 1, GOLD = 2;
+		public static final int START = 0, SILVER = 1, GOLD = 2, BAN = 3;
 		public static final CustomPacketPayload.Type<Celebrate> TYPE = new CustomPacketPayload.Type<>(Meiwaku.id("channel_celebrate"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, Celebrate> CODEC = StreamCodec.of(
 			(buf, p) -> { buf.writeUtf(p.title, 120); buf.writeUtf(p.sub, 120); buf.writeVarInt(p.kind); },

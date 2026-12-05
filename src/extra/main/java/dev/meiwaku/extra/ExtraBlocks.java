@@ -22,6 +22,8 @@ public final class ExtraBlocks {
 		BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.METAL).noOcclusion());
 	public static final Block ALARM_CLOCK = reg("alarm_clock", AlarmClockBlock::new,
 		BlockBehaviour.Properties.of().strength(0.4F).sound(SoundType.METAL).noOcclusion());
+	public static final Block TRASH = reg("trash", dev.meiwaku.extra.block.TrashBlock::new,
+		BlockBehaviour.Properties.of().instabreak().sound(SoundType.WOOL).noCollision().noOcclusion().noLootTable());
 	public static final Block SLIME_FLOOR = reg("slime_floor", SlimeFloorBlock::new,
 		BlockBehaviour.Properties.of().instabreak().sound(SoundType.SLIME_BLOCK).friction(SlimeFloorBlock.FRICTION).noOcclusion().noLootTable());
 

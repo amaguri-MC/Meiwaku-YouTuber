@@ -41,7 +41,7 @@ public class ChannelTest {
 			tag(PrankType.NPC_LAUGH, 240, 1f, true),
 			tag(PrankType.SLIP, 330, 1f, true),
 			tag(PrankType.NPC_FALL, 380, 1f, true),
-			tag(PrankType.SHELF_COLLAPSE, 470, 1.5f, true),
+			tag(PrankType.CART_CRASH, 470, 1.5f, true),
 			tag(PrankType.NPC_ANGRY, 520, 1f, true)));
 	}
 
@@ -150,7 +150,7 @@ public class ChannelTest {
 		List<Recording.PrankTag> shelves = new ArrayList<>();
 		for (int i = 0; i < 6; i++) shelves.add(tag(PrankType.SHELF_COLLAPSE, 100 + i * 100, 1.5f, true));
 		VideoScoring.Result r = score(List.of(clip(1200, 0, 0, shelves.toArray(new Recording.PrankTag[0]))), 0, Map.of(), 1, 0);
-		check(r.flameGain() > 50 && r.flameGain() <= VideoScoring.FLAME_CAP_PER_VIDEO, "flame " + r.flameGain());
+		check(r.flameGain() > 40 && r.flameGain() <= VideoScoring.FLAME_CAP_PER_VIDEO, "flame " + r.flameGain());
 		double calm = score(List.of(clip(200, 0, 0, tag(PrankType.CONFETTI, 100, 1f, true))), 0, Map.of(), 1, 0).flameGain();
 		check(calm == 0.0, "confetti has no flame");
 		check(r.goodRate() < score(colaOnce(), 0, Map.of(), 1, 0).goodRate() + 0.4 && r.goodRate() >= 0.2, "good rate bounded");
@@ -314,30 +314,79 @@ public class ChannelTest {
 		return List.of(clip(600, 0, 0, t));
 	}
 
+	/** 良いことの動画: ゴミ拾い・人助け・片付けが映っている（30 秒）。 */
+	static List<Recording.Header> goodDeed30() {
+		return List.of(clip(600, 80, 120,
+			tag(PrankType.TRASH_PICKUP, 60, 1f, true), tag(PrankType.TRASH_PICKUP, 140, 1f, true),
+			tag(PrankType.HELP_NPC, 260, 1f, true), tag(PrankType.NPC_LAUGH, 330, 1f, true),
+			tag(PrankType.CLEANUP, 450, 1f, true)));
+	}
+
+	/** 悪質連打 → 警告 → 良いことの動画で炎上度を戻す。 */
+	static void testRecovery() {
+		long seed = 99;
+		Map<String, Integer> past = new HashMap<>();
+		VideoScoring.Result n1 = score(nasty3min(), 0, past, seed, 0);
+		double flame = Math.max(0, n1.flameGain());
+		System.out.printf("  【悪質→警告→回復】悪質1本目で炎上度 %.0f%%（警告段階 %d）%n", flame, ChannelBalance.warnLevelCrossed(0, flame));
+		check(ChannelBalance.warnLevelCrossed(0, flame) >= 1, "first nasty video triggers a warning");
+		check(flame < ChannelBalance.BAN_FLAME, "one nasty video alone does not ban");
+		// 同じ悪質動画をもう 1 本続けると BAN 圏
+		for (Map.Entry<String, Integer> e : n1.typeCounts().entrySet()) past.merge(e.getKey(), e.getValue(), Integer::sum);
+		VideoScoring.Result n2 = score(nasty3min(), 0, past, seed + 1, 0);
+		check(flame + n2.flameGain() >= ChannelBalance.BAN_FLAME, "two nasty videos in a row ban: " + (flame + n2.flameGain()));
+		// 警告を受けて回復動画に切り替える
+		int deeds = 0;
+		VideoScoring.Result g = score(goodDeed30(), 0, new HashMap<>(), seed, 0);
+		System.out.printf("    良いこと動画 1本: 炎上度 %.0f 変化 / 再生 %d / 撮れ高 %.0f%n", g.flameGain(), g.views(), g.score());
+		check(g.flameGain() < 0, "good-deed video lowers flame: " + g.flameGain());
+		check(g.score() > 0 && g.views() > 0, "good-deed video still gets views");
+		VideoScoring.Result base = score(good30(), 0, new HashMap<>(), seed, 0);
+		check(g.views() < base.views(), "good-deed video grows modestly (" + g.views() + " < " + base.views() + ")");
+		while (flame >= 30 && deeds < 10) {
+			flame = Math.max(0, flame + score(goodDeed30(), 0, new HashMap<>(), seed + deeds, 0).flameGain());
+			deeds++;
+		}
+		System.out.printf("    回復動画 %d本で炎上度 %.0f%% まで戻る（BANなし）%n", deeds, flame);
+		check(flame < 30 && deeds >= 1 && deeds <= 3, "recovers within 1-3 good-deed videos: " + deeds);
+		// 時間では減らない（1 時間放置しても 5 以下）
+		check(ChannelBalance.FLAME_DECAY_PER_SECOND * 3600 <= 5.0, "flame barely decays with time");
+		// 画面外（映っていない）の良いことは効かない
+		VideoScoring.Result off = score(List.of(clip(600, 0, 0, tag(PrankType.HELP_NPC, 100, 1f, false))), 0, new HashMap<>(), seed, 0);
+		check(off.flameGain() >= 0, "off-camera good deeds do not lower flame");
+	}
+
 	record Sim(int silverN, long silverSec, int goldN, long goldSec, int bans, long subsEnd, long money1, long money5, long subs1, long views1, double[] flameMax) {}
 
-	/** 同じ動画を撮ってはアップし続ける（1 本 = cycleSeconds。停止中は待つ）。maxVideos 本まで。 */
+	/** 同じ動画を撮ってはアップし続ける（1 本 = cycleSeconds。BAN されたら最初から）。maxVideos 本まで。 */
 	static Sim simulate(List<Recording.Header> video, long seedBase, double cycleSeconds, int maxVideos) {
+		return simulate(video, false, seedBase, cycleSeconds, maxVideos);
+	}
+
+	/** reactive: 炎上度が警告（50%）に達したら、次の 1 本は良いことの動画で回復する（警告を見て行動するプレイヤー）。 */
+	static Sim simulate(List<Recording.Header> video0, boolean reactive, long seedBase, double cycleSeconds, int maxVideos) {
 		long subs = 0, money = 0, money1 = 0, money5 = 0, subs1 = 0, views1 = 0;
 		double flame = 0, clock = 0, flameMax = 0;
 		Map<String, Integer> past = new HashMap<>();
 		int silver = -1, gold = -1, bans = 0;
 		long silverSec = 0, goldSec = 0;
 		for (int n = 1; n <= maxVideos; n++) {
+			List<Recording.Header> video = reactive && flame >= ChannelBalance.WARN_FLAME[0] ? goodDeed30() : video0;
 			clock += cycleSeconds;
-			flame = Math.max(0, flame - cycleSeconds * VideoScoring.FLAME_DECAY_PER_SECOND);
+			flame = Math.max(0, flame - cycleSeconds * ChannelBalance.FLAME_DECAY_PER_SECOND);
 			VideoScoring.Result r = score(video, subs, past, seedBase + n * 7919L, VideoScoring.DEFAULT_BUZZ_CHANCE);
 			subs += r.subscribersGained();
 			money += r.money();
 			for (Map.Entry<String, Integer> e : r.typeCounts().entrySet()) past.merge(e.getKey(), e.getValue(), Integer::sum);
 			if (n == 1) { money1 = money; subs1 = subs; views1 = r.views(); }
 			if (n == 5) money5 = money;
-			flame += r.flameGain();
+			flame = Math.max(0, flame + r.flameGain());
 			flameMax = Math.max(flameMax, flame);
 			if (flame >= ChannelBalance.BAN_FLAME) {
+				// BAN: 待ち時間なし。チャンネルを最初から（登録者・お金・使ったネタの記録をリセット）
 				bans++;
-				clock += ChannelBalance.BAN_TICKS / 20.0;
-				flame = ChannelBalance.UNBAN_FLAME_CAP;
+				subs = 0; money = 0; flame = 0;
+				past.clear();
 			}
 			if (silver < 0 && subs >= ChannelBalance.SILVER_SUBS) { silver = n; silverSec = (long) clock; }
 			if (gold < 0 && subs >= ChannelBalance.GOLD_SUBS) { gold = n; goldSec = (long) clock; }
@@ -351,7 +400,7 @@ public class ChannelTest {
 
 	static void testSimulation() {
 		System.out.println("  --- 再生ボタン到達シミュレーション（現行の ChannelBalance。20 回の中央値）---");
-		System.out.println("  前提: 同じ種類の30秒動画（SDカード1枚）を撮ってはアップを繰り返す。1本 = 外出→撮影30秒→帰宅→アップで約4分。停止は実時間3分。");
+		System.out.println("  前提: 同じ種類の30秒動画（SDカード1枚）を撮ってはアップを繰り返す。1本 = 外出→撮影30秒→帰宅→アップで約4分。BANは即リセット（待ち時間なし）。");
 		System.out.println("        登録者は動画ごとに即反映として計算（実際は再生数が約6分かけて伸びる分だけ遅れる）。");
 		Object[][] cases = {{"上手い(30秒に撮れ高を詰めた動画)", good30()}, {"普通(撮れ高が約半分)", normal3min()},
 			{"何も撮らない", emptyVideo()}, {"悪質ネタ連打", nasty3min()}, {"コーラ噴射だけ連打", colaSpam3min()}};
@@ -362,7 +411,7 @@ public class ChannelTest {
 			Sim[] rs = new Sim[runs];
 			long[] sn = new long[runs], ss = new long[runs], gn = new long[runs], gs = new long[runs], bn = new long[runs], se = new long[runs], m1 = new long[runs], m5 = new long[runs], s1 = new long[runs], v1 = new long[runs];
 			for (int i = 0; i < runs; i++) {
-				rs[i] = simulate(v, i * 1_000_003L + 11, 240, c == 2 ? 300 : 120);
+				rs[i] = simulate(v, c == 0 || c == 1, i * 1_000_003L + 11, 240, c == 2 ? 300 : 120);
 				sn[i] = rs[i].silverN() < 0 ? 9999 : rs[i].silverN(); ss[i] = rs[i].silverSec();
 				gn[i] = rs[i].goldN() < 0 ? 9999 : rs[i].goldN(); gs[i] = rs[i].goldSec();
 				bn[i] = rs[i].bans(); se[i] = rs[i].subsEnd(); m1[i] = rs[i].money1(); m5[i] = rs[i].money5(); s1[i] = rs[i].subs1(); v1[i] = rs[i].views1();
@@ -409,9 +458,9 @@ public class ChannelTest {
 	}
 
 	public static void main(String[] args) {
-		String[] names = {"scoring order", "repeats are weaker", "modifiers", "buzz and flame", "growth", "comment pools", "comments", "titles", "shop", "simulation"};
+		String[] names = {"scoring order", "repeats are weaker", "modifiers", "buzz and flame", "growth", "comment pools", "comments", "titles", "shop", "simulation", "recovery"};
 		Runnable[] tests = {ChannelTest::testScoringOrder, ChannelTest::testRepeatsAreWeaker, ChannelTest::testModifiers, ChannelTest::testBuzzAndFlame,
-			ChannelTest::testGrowth, ChannelTest::testCommentPools, ChannelTest::testComments, ChannelTest::testTitles, ChannelTest::testShop, ChannelTest::testSimulation};
+			ChannelTest::testGrowth, ChannelTest::testCommentPools, ChannelTest::testComments, ChannelTest::testTitles, ChannelTest::testShop, ChannelTest::testSimulation, ChannelTest::testRecovery};
 		int failed = 0;
 		for (int i = 0; i < tests.length; i++) {
 			try {

@@ -147,13 +147,18 @@ public final class VideoScoring {
 
 		// --- 6. 炎上度 ---
 		double flame = 0;
-		for (Tag t : tags) flame += t.type().flame * t.intensity() * (t.onCamera() ? 1.0 : 0.3) * FLAME_SCALE;
-		flame = Math.min(FLAME_CAP_PER_VIDEO, flame);
+		for (Tag t : tags) {
+			double f = t.type().flame * t.intensity() * FLAME_SCALE;
+			// 悪さは映っていなくても少し炎上する。良いことは映っている（onCamera）ものだけが好感度を戻す
+			if (f > 0) flame += f * (t.onCamera() ? 1.0 : 0.3);
+			else if (t.onCamera()) flame += f;
+		}
+		flame = Math.max(-ChannelBalance.RECOVER_CAP_PER_VIDEO, Math.min(FLAME_CAP_PER_VIDEO, flame));
 
 		// --- 7. 再生数 ---
 		long seed = in.seed();
 		double mult = Math.sqrt(1.0 + Math.max(0, in.subscribers()) / ChannelBalance.VIEW_SUBS_SCALE);
-		double heat = 1.0 + Math.min(0.4, flame * 0.006);
+		double heat = 1.0 + Math.min(0.4, Math.max(0, flame) * 0.006);
 		double noise = 0.8 + 0.5 * rand(seed, 1);
 		boolean buzz = score > 20.0 && rand(seed, 2) < in.buzzChance();
 		double buzzMult = buzz ? ChannelBalance.BUZZ_MIN + ChannelBalance.BUZZ_RANGE * Math.pow(rand(seed, 3), 2.0) : 1.0;
@@ -162,7 +167,7 @@ public final class VideoScoring {
 
 		// --- 8. 評価・登録者・お金 ---
 		double sat = 1.0 - Math.exp(-score / ChannelBalance.SATISFACTION_SCALE);
-		double goodRate = clamp(0.55 + 0.40 * sat - Math.min(0.35, flame * 0.01), 0.20, 0.98);
+		double goodRate = clamp(0.55 + 0.40 * sat - Math.min(0.35, Math.max(0, flame) * 0.01), 0.20, 0.98);
 		long likes = likesFor(views, goodRate);
 		double subRate = ChannelBalance.SUB_RATE_BASE + ChannelBalance.SUB_RATE_SAT * sat;
 		long subs = (long) Math.floor(views * subRate * goodRate + rand(seed, 5));

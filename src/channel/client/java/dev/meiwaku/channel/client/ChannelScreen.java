@@ -255,6 +255,9 @@ final class ChannelScreen extends Screen {
 
 	private void onCloseClick() { Minecraft.getInstance().gui.setScreen(null); }
 
+	private int lastFlamePct = -1;
+	private long recoverUntilMs;
+
 	private void drawStats(GuiGraphicsExtractor g, Font f, int W, int y) {
 		int gap = 4;
 		int cw = (W - PAD * 2 - gap * 3) / 4;
@@ -267,6 +270,11 @@ final class ChannelScreen extends Screen {
 		x += cw + gap;
 		// 炎上度メーター
 		int pct = Math.max(0, snap.flamePct());
+		// 前回より下がっていたら「回復中↓」を数秒出す
+		long nowMs = System.currentTimeMillis();
+		if (lastFlamePct >= 0 && pct < lastFlamePct) recoverUntilMs = nowMs + 6000;
+		lastFlamePct = pct;
+		boolean recovering = nowMs < recoverUntilMs;
 		boolean hot = pct >= 80;
 		boolean blink = hot && (System.currentTimeMillis() / 250) % 2 == 0;
 		int col = pct < 40 ? Ui.GREEN : pct < 70 ? Ui.ORANGE : Ui.RED;
@@ -274,7 +282,8 @@ final class ChannelScreen extends Screen {
 		int bx = x + 3, by = y + 9, bw = cw - 6;
 		g.fill(bx, by, bx + bw, by + 6, 0xFF3A3A3A);
 		g.fill(bx, by, bx + Math.min(bw, bw * Math.min(100, pct) / 100), by + 6, col);
-		Ui.outlined(g, f, "炎上度 " + pct + "%", x + 4, y + 1, blink ? Ui.RED : Ui.WHITE, blink ? Ui.WHITE : 0xFF3A0A0A);
+		String flameLabel = Ui.ellipsize(f, "炎上度 " + pct + "%" + (recovering ? " 回復中↓" : ""), cw - 6);
+		Ui.outlined(g, f, flameLabel, x + 4, y + 1, blink ? Ui.RED : Ui.WHITE, blink ? Ui.WHITE : 0xFF3A0A0A);
 	}
 
 	private void chip(GuiGraphicsExtractor g, Font f, int x, int y, int w, String label, String value, int color, int text) {

@@ -34,7 +34,8 @@ public final class ShopCatalog {
 		new Entry("drone", 4000),
 		// camera 担当の機材
 		new Entry("camera_stand", 1500),
-		new Entry("remote_button", 800));
+		new Entry("remote_button", 800),
+		new Entry("trash_bag", 50));
 
 	/** 買えない（表に無い）なら -1。 */
 	public static int price(String id) {

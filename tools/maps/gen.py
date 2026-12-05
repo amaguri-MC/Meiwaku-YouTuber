@@ -16,7 +16,7 @@ OUT_RES = os.path.join(ROOT, 'src', 'maps', 'main', 'resources', 'data', 'meiwak
 OUT_MAN = os.path.join(HERE, 'out')
 OUT_PREV = os.path.join(ROOT, 'agent', 'tasks', 'maps')
 
-import m_mall, m_furniture, m_road, m_office, m_staffroom, m_venues, preview
+import m_mall, m_furniture, m_road, m_office, m_staffroom, m_venues, m_home, polish, preview
 from PIL import Image, ImageDraw, ImageFont
 
 class _V:
@@ -24,7 +24,7 @@ class _V:
 
 # 街で道路を延長する区間（コマンドでは建てない）。広場の位置は街座標の GAPS から決まる
 MODS = [('mall', m_mall), ('furniture', m_furniture), ('road', m_road), ('office', m_office), ('staffroom', m_staffroom)] + \
-    [(n, _V(f)) for n, f in m_venues.BUILDERS]
+    [(n, _V(f)) for n, f in m_venues.BUILDERS] + [(n, _V(f)) for n, f in m_home.BUILDERS]
 
 
 # 街の配置: 道路を背骨に、北側に mall・office、南側（180°回して入口を道路へ向ける）に furniture・staffroom。
@@ -32,12 +32,13 @@ MODS = [('mall', m_mall), ('furniture', m_furniture), ('road', m_road), ('office
 TOWN = [('road', 0, 0, 0), ('road2', 0, 160, 0), ('road3', 0, 320, 0),
         ('mall', 0, 0, -72), ('office', 0, 100, -40), ('library', 0, 160, -36), ('cinema', 0, 212, -32), ('station', 0, 256, -24), ('arcade', 0, 340, -28),
         ('furniture', 2, 0, 40), ('staffroom', 2, 80, 40), ('school', 2, 128, 40), ('family_restaurant', 2, 172, 40),
-        ('convenience', 2, 216, 40), ('park', 2, 240, 40)]
+        ('convenience', 2, 216, 40), ('park', 2, 240, 40),
+        ('home', 2, 316, 40), ('house1', 2, 340, 40), ('house2', 2, 364, 40), ('house3', 2, 388, 40)]
 # 道路の広場（街座標のx範囲）。建物の入口（anchor）の左右に幅12
 GAPS_N = [(42, 53), (122, 133), (179, 190), (227, 238), (291, 302), (353, 364)]
-GAPS_S = [(30, 41), (98, 109), (143, 154), (186, 197), (220, 231), (262, 273)]
+GAPS_S = [(30, 41), (98, 109), (143, 154), (186, 197), (220, 231), (262, 273), (322, 333), (343, 354), (367, 378), (391, 402)]
 TOWN_CUT = {'road': 11, 'road2': 11, 'road3': 11, 'mall': 12, 'furniture': 8, 'office': 5, 'staffroom': 5, 'convenience': 4, 'family_restaurant': 4,
-            'library': 5, 'school': 6, 'station': 13, 'park': 13, 'arcade': 5, 'cinema': 9}   # 街の俯瞰図は屋根を外して中身を見せる
+            'library': 5, 'school': 6, 'station': 13, 'park': 13, 'arcade': 5, 'cinema': 9, 'home': 11, 'house1': 6, 'house2': 6, 'house3': 6}   # 街の俯瞰図は屋根を外して中身を見せる
 SHEETS = {
     'mall': ([('floor 1 (y 0-5)', 0, 5), ('floor 2 (y 7-12, atrium shows floor 1 darker)', 7, 12)], 12, 4, 6),
     'furniture': ([('floor (route arrows / model rooms / sofas / warehouse)', 0, 8)], 8, 5, 8),
@@ -51,6 +52,8 @@ SHEETS = {
     'station': ([('platforms, rails, train_rail_marker x16 (magenta), concourse', 0, 13)], 13, 4, 8),
     'park': ([('park (fountain_core in the middle)', 0, 13)], 13, 4, 8),
     'arcade': ([('floor: ufo_catcher rows, punching, medal', 0, 5)], 5, 5, 8),
+    'home': ([('1F: living / shooting room (upload_pc) / entrance', 0, 4), ('2F: bedroom / game corner', 5, 9)], 10, 6, 12),
+    'house1': ([('floor', 0, 5)], 6, 6, 12), 'house2': ([('floor', 0, 5)], 6, 6, 12), 'house3': ([('floor', 0, 5)], 6, 6, 12),
     'cinema': ([('floor: lobby + theater (stepped movie_seat)', 0, 9)], 9, 5, 8),
 }
 
@@ -67,6 +70,7 @@ def main():
     manifest = {}
     for name, mod in MODS:
         m = mod.build()
+        polish.apply(name, m)
         moved = m.snap_markers()
         if moved:
             print('  %s: %d 件のマーカーを立てる場所へずらした' % (name, moved))

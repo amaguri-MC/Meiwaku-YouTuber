@@ -16,6 +16,7 @@ public final class ExtraEvents {
 		ServerMessageEvents.CHAT_MESSAGE.register((msg, sender, bound) -> BroadcastService.onChat(msg, sender));
 		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> DisguiseService.onUseEntity(player, level, hand, entity));
 		PrankEvents.register(DisguiseService::onPrank);
+		net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register(TrashService::onUseBlock);
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> CardboardService.onDisconnect(handler.getPlayer()));
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			ElevatorService.clear();
@@ -25,6 +26,7 @@ public final class ExtraEvents {
 			CardboardService.clear();
 			AlarmService.clear();
 			SmokeService.clear();
+			TrashService.clear();
 		});
 	}
 
@@ -35,6 +37,7 @@ public final class ExtraEvents {
 		CardboardService.tick(server);
 		AlarmService.tick(server);
 		SmokeService.tick(server);
+		TrashService.tick(server);
 		ElevatorService.tick(server);
 	}
 

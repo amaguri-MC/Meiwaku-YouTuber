@@ -84,7 +84,11 @@ for n in blocks:
 for n in entities:
     log('entity.meiwaku.' + n in lang, f'entity {n}: lang')
     if n == 'shopping_cart':
-        log(model_ok('meiwaku:item/shopping_cart'), 'entity shopping_cart: 描画に使う item モデル')
+        for part in ('', '_body', '_fork', '_wheel'):
+            log(model_ok('meiwaku:item/shopping_cart' + part), f'entity shopping_cart: 描画に使う item モデル shopping_cart{part}')
+            log(os.path.exists(os.path.join(ASSETS, 'items', 'shopping_cart' + part + '.json')), f'entity shopping_cart: items/shopping_cart{part}.json')
+        from PIL import Image as _I
+        log(_I.open(os.path.join(ASSETS, 'textures', 'item', 'shopping_cart.png')).size == (64, 64), 'entity shopping_cart: テクスチャ 64x64')
     if n == 'paint_balloon':
         log(os.path.exists(os.path.join(ASSETS, 'items', 'paint_balloon.json')), 'entity paint_balloon: 描画に使う item 定義')
 

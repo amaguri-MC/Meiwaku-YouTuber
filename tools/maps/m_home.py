@@ -232,7 +232,7 @@ def home():
     for (x, z) in [(6, 6), (14, 9)]:
         m.put(x, 9, z, sp('sea_lantern'))
     # ---- NPC なし。立ち位置 ----
-    m.exit(ax, 1, 17)
+    m.exit(ax, 1, 21)
     m.spawn(14, 1, 8)
     return m
 
@@ -263,7 +263,7 @@ def plain_house(name, wall, plinth, roof, trim, flower=True):
     m.put(3, 1, 9, sp('potted_fern')); m.put(8, 1, 9, sp('potted_cornflower'))
     for x in (4, 5): m.put(x, 5, 6, sp('sea_lantern'))
     m.put(11, 5, 7, sp('sea_lantern'))
-    m.exit(ax, 1, 14); m.spawn(ax, 1, 9)
+    m.exit(ax, 1, 17); m.spawn(ax, 1, 9)
     return m
 
 

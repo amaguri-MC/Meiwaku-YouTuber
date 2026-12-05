@@ -34,7 +34,7 @@ import net.minecraft.world.phys.Vec3;
  * 反応で始まる行動（追跡・つまみ出し・説教・逃走・転倒）を状態機械で動かす。
  */
 final class NpcBrain {
-	enum Task { IDLE, MOVE, STAND, SIT, CHASE, SCOLD_GO, SCOLD, FLEE, DOWN }
+	enum Task { IDLE, MOVE, STAND, SIT, CHASE, SCOLD_GO, SCOLD, FLEE, DOWN, GUIDE }
 
 	private final NpcEntity npc;
 	private final Random rnd = new Random();
@@ -80,7 +80,7 @@ final class NpcBrain {
 	}
 
 	boolean isBusy() {
-		return task == Task.CHASE || task == Task.SCOLD_GO || task == Task.SCOLD || task == Task.DOWN;
+		return task == Task.CHASE || task == Task.SCOLD_GO || task == Task.SCOLD || task == Task.DOWN || task == Task.GUIDE;
 	}
 
 	boolean isDown() { return task == Task.DOWN; }
@@ -100,6 +100,7 @@ final class NpcBrain {
 			case SCOLD_GO, SCOLD -> tickScold(level);
 			case FLEE -> tickFlee();
 			case DOWN -> tickDown();
+			case GUIDE -> tickGuide(level);
 		}
 		if (npc.role() == NpcRole.SECURITY && task != Task.CHASE && task != Task.DOWN && npc.tickCount % 10 == 0) {
 			checkBans(level);
@@ -546,6 +547,7 @@ final class NpcBrain {
 	/** 追ってよい相手か（隠れ・変装中でない、警備員なら買収されていない・設定が off でない）。 */
 	boolean pursuable(Player p) {
 		if (!ReactionRules.canPursue(npc.role(), p.getUUID())) return false;
+		if (ReactionRules.isChaser(npc.role()) && npc.level() instanceof ServerLevel gl && NpcGoodDeeds.isActive(gl, p.getUUID())) return false; // 良いことをした直後30秒は追わない
 		if (npc.role() == NpcRole.SECURITY) {
 			if (secMode() == NpcSettings.Security.OFF) return false;
 			if (npc.level() instanceof ServerLevel sl && NpcBribes.isBribed(sl, p.getUUID())) return false;
@@ -817,10 +819,35 @@ final class NpcBrain {
 		idle(25);
 	}
 
+	// ------------------------------------------------------------------ 道案内（お願い）
+
+	private Vec3 guideDest;
+
+	boolean isGuiding() { return task == Task.GUIDE; }
+
+	/** プレイヤーの前を歩いて目的地へ案内する。離れたら待つ。 */
+	void startGuide(Player p, Vec3 dest) {
+		interruptAll();
+		target = p.getUUID();
+		guideDest = dest;
+		task = Task.GUIDE;
+	}
+
+	private void tickGuide(ServerLevel level) {
+		Player p = target == null ? null : level.getPlayerByUUID(target);
+		if (p == null || !p.isAlive() || guideDest == null) { idle(40); return; }
+		double d = npc.distanceTo(p);
+		if (npc.tickCount % 10 == 0) {
+			if (d > 7.0) npc.getNavigation().moveTo(p, 0.9);            // 置いていかれそうなら戻る
+			else npc.getNavigation().moveTo(guideDest.x, guideDest.y, guideDest.z, 0.75); // 目的地へ先導
+		}
+		if (d > 7.0 || npc.distanceToSqr(guideDest) < 9.0) npc.getLookControl().setLookAt(p);
+	}
+
 	void startFall() {
 		interruptAll();
 		task = Task.DOWN;
-		timer = 40; // 横倒し約2秒
+		timer = 100; // 横倒し約5秒（助け起こす時間。10秒以上続けば NpcEntity の見張りが起こす）
 		npc.setFlag(NpcEntity.F_FALLEN, true);
 		npc.setDeltaMovement(npc.getDeltaMovement().add(0, 0.25, 0));
 	}

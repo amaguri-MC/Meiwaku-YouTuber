@@ -50,6 +50,8 @@ public class NpcEntity extends PathfinderMob implements MeiwakuNpc {
 	public static final int F_LAUGH = 4;
 	public static final int F_ANGRY = 8;
 	public static final int F_SITTING = 16;
+	/** 頭上に「？」を出している（お願いがある）。クライアントの右クリック判定にも使う。 */
+	public static final int F_REQUEST = 32;
 
 	/** 反応のクールダウン（tick）。連打されても壊れない。 */
 	private static final int COOLDOWN = 50;
@@ -214,6 +216,14 @@ public class NpcEntity extends PathfinderMob implements MeiwakuNpc {
 		return hurt;
 	}
 
+	private boolean praising;
+
+	/** 良いことを見て好意的に反応する（LAUGH を流用）。 */
+	void praise(Entity cause) {
+		praising = true;
+		try { reactInternal(Reaction.LAUGH, cause, false); } finally { praising = false; }
+	}
+
 	/** 車に押されない・押し出されない。 */
 	@Override
 	public void push(Entity other) {
@@ -226,6 +236,14 @@ public class NpcEntity extends PathfinderMob implements MeiwakuNpc {
 	@Override
 	protected net.minecraft.world.InteractionResult mobInteract(Player player, net.minecraft.world.InteractionHand hand) {
 		net.minecraft.world.item.ItemStack st = player.getItemInHand(hand);
+		if (role() != NpcRole.SECURITY && !player.isSpectator()) { // 人助け（お願い・助け起こし）
+			if (level() instanceof ServerLevel fl) {
+				var res = NpcFavors.interact(fl, this, player, st);
+				if (res != null) return res;
+			} else if (hasFlag(F_REQUEST) || isFallen()) {
+				return net.minecraft.world.InteractionResult.SUCCESS;
+			}
+		}
 		if (role() == NpcRole.SECURITY && !player.isSpectator() && !st.isEmpty()
 			&& st.has(net.minecraft.core.component.DataComponents.FOOD)) {
 			if (level() instanceof ServerLevel sl) {
@@ -285,6 +303,7 @@ public class NpcEntity extends PathfinderMob implements MeiwakuNpc {
 			return;
 		}
 		watchLying();
+		tickRequest();
 		if (reactCooldown > 0) reactCooldown--;
 		if (speechTicks > 0 && --speechTicks == 0) entityData.set(DATA_SPEECH, "");
 		if (blushTicks > 0 && --blushTicks == 0) setFlag(F_BLUSH, false);
@@ -298,6 +317,37 @@ public class NpcEntity extends PathfinderMob implements MeiwakuNpc {
 			queued = null;
 			Player cause = queuedCause == null ? null : level().getPlayerByUUID(queuedCause);
 			reactInternal(r, cause, true);
+		}
+	}
+
+	/** お願いの種類（NpcFavors.Type の ordinal）と残り時間。保存しない。 */
+	int requestType = -1;
+	int requestTtl;
+
+	boolean hasRequest() { return hasFlag(F_REQUEST); }
+
+	void setRequest(int type, int ttl) {
+		requestType = type;
+		requestTtl = ttl;
+		setFlag(F_REQUEST, true);
+		sayText('S', "？", 20);
+	}
+
+	void clearRequest() {
+		if (!hasFlag(F_REQUEST)) return;
+		setFlag(F_REQUEST, false);
+		requestType = -1;
+		if (entityData.get(DATA_SPEECH).equals("S？")) entityData.set(DATA_SPEECH, "");
+	}
+
+	private void tickRequest() {
+		if (!hasFlag(F_REQUEST)) {
+			if (tickCount % 100 == 37) NpcFavors.maybeOffer(this);
+			return;
+		}
+		if (--requestTtl <= 0) { clearRequest(); return; }
+		if (speechTicks <= 0 && entityData.get(DATA_SPEECH).isEmpty() && tickCount % 20 == 0) {
+			entityData.set(DATA_SPEECH, "S？"); // 他のセリフが無い間は頭上に黄色い「？」
 		}
 	}
 
@@ -397,9 +447,14 @@ public class NpcEntity extends PathfinderMob implements MeiwakuNpc {
 				if (!isPassenger()) b.stopForReaction(player, 55);
 				laughTicks = 60;
 				setFlag(F_LAUGH, true);
-				say('L', r, SPEECH_TICKS);
 				voice(NpcSounds.LAUGH, SoundEvents.VILLAGER_CELEBRATE, 0.9F);
-				fire(r, player);
+				if (praising) { // 良いことを見た: 好意的なセリフ（NPC_LAUGH は出さない）
+					sayText('K', NpcLines.PRAISE[rnd.nextInt(NpcLines.PRAISE.length)], SPEECH_TICKS);
+					level.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY() + 2.0, getZ(), 3, 0.3, 0.2, 0.3, 0.0);
+				} else {
+					say('L', r, SPEECH_TICKS);
+					fire(r, player);
+				}
 			}
 			case ANGRY -> {
 				b.stopForReaction(player, 45);

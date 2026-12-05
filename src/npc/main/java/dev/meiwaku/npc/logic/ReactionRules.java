@@ -19,8 +19,14 @@ public final class ReactionRules {
 	/** 出来事の分類。 */
 	enum Kind { SCARE, LOUD, MESS, WRECK, EMBARRASS, FALL, CRASH, RIDE }
 
+	/** 良いこと（flame がマイナスの好感度系）。周りの NPC は好意的に反応する。 */
+	public static boolean isGood(PrankType t) {
+		return t == PrankType.TRASH_PICKUP || t == PrankType.HELP_NPC || t == PrankType.CLEANUP;
+	}
+
 	static Kind kind(PrankType t) {
 		return switch (t) {
+			case TRASH_PICKUP, HELP_NPC, CLEANUP -> null;
 			case FAKE_SPIDER, CONFETTI, COLA_ROCKET, DRONE_CRASH, CARDBOARD_SNEAK -> Kind.SCARE;
 			case AIRHORN, MEGAPHONE, BROADCAST_JACK, ALARM_CLOCK, SMOKE_PANIC, LIBRARY_NOISE, MOVIE_DISTURB, PUNCH_RECORD -> Kind.LOUD;
 			case COLA_GEYSER, PAINT_SPLAT, EXTINGUISHER_JET, PRODUCT_SCATTER, FOUNTAIN_GEYSER, DRINK_BAR_MIX, MEDAL_SPILL -> Kind.MESS;
@@ -95,6 +101,10 @@ public final class ReactionRules {
 	 */
 	public static Decision decide(PrankType type, NpcRole role, boolean victim, double dist, double radius, Random rnd) {
 		if (type.reaction) return null; // 無限連鎖防止
+		if (isGood(type)) { // 良いこと: 驚かず好意的に（LAUGH を流用。セリフは NpcEntity が好意的なものに切り替える）
+			if (!victim && rnd.nextDouble() > (dist < radius * 0.6 ? 1.0 : 0.65)) return null;
+			return Decision.of(Reaction.LAUGH);
+		}
 		Kind kind = kind(type);
 		if (kind == null) return null;
 		if (!victim) {

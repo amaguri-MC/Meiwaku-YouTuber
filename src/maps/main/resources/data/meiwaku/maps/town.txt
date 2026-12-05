@@ -16,6 +16,10 @@ item school 2 168 68
 item family_restaurant 2 212 68
 item convenience 2 236 60
 item park 2 296 96
+item home 2 338 62
+item house1 2 358 58
+item house2 2 382 58
+item house3 2 406 58
 gap N 42 53
 gap N 122 133
 gap N 179 190
@@ -28,3 +32,7 @@ gap S 143 154
 gap S 186 197
 gap S 220 231
 gap S 262 273
+gap S 322 333
+gap S 343 354
+gap S 367 378
+gap S 391 402

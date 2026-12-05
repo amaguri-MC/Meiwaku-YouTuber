@@ -53,6 +53,9 @@ public final class TitleGenerator {
 		PHRASE.put(PrankType.SLIME_SLIP, "スライム床で全員すべる");
 		PHRASE.put(PrankType.SMOKE_PANIC, "煙玉で大パニック");
 		PHRASE.put(PrankType.DRONE_SHOT, "ドローン空撮");
+		PHRASE.put(PrankType.TRASH_PICKUP, "ゴミ拾い");
+		PHRASE.put(PrankType.HELP_NPC, "人助け");
+		PHRASE.put(PrankType.CLEANUP, "後片付け");
 		PHRASE.put(PrankType.DRONE_CRASH, "ドローン墜落");
 		PHRASE.put(PrankType.AUTO_DOOR_SPAM, "自動ドア往復ダッシュ");
 		PHRASE.put(PrankType.DRINK_BAR_MIX, "ドリンクバー全部混ぜ");
@@ -67,6 +70,12 @@ public final class TitleGenerator {
 		PHRASE.put(PrankType.TRAIN_RIDE, "電車を乗り回し");
 		PHRASE.put(PrankType.TICKET_GATE_JAM, "改札で大渋滞");
 	}
+
+	/** 良いことをした動画（好感度回復）の釣りタイトル。 */
+	private static final String[] GOOD = {
+		"【改心】迷惑系YouTuberが%sしてみた", "【感動】迷惑系が本気で%sした結果", "【好感度回復】%sしたら評価が変わった",
+		"【密着】迷惑系YouTuberの%s", "【見直した】まさかの%sで反響", "【ガチ】炎上後に%sしてみた",
+	};
 
 	private static final String[] ONE = {
 		"【検証】%sやってみた結果www",
@@ -123,6 +132,7 @@ public final class TitleGenerator {
 			String[] src = talkHeavy ? TALK : NONE;
 			return src[v % src.length];
 		}
+		if (top.get(0).flame < 0) return String.format(GOOD[v % GOOD.length], phrase(top.get(0)));
 		if (top.size() == 1 || v % 3 != 2) {
 			return String.format(ONE[v % ONE.length], phrase(top.get(0)));
 		}

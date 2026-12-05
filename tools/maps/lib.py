@@ -89,7 +89,15 @@ class Map:
             self.pal.append(key)
         return self.pidx[key]
 
+    def grow(self, H):
+        """高さを H まで広げる（y が最外側の添字なので末尾に足すだけ）。"""
+        if H > self.H:
+            self.cells.extend([0] * ((H - self.H) * self.D * self.W))
+            self.H = H
+
     def put(self, x, y, z, b):
+        if y >= self.H and 0 <= x < self.W and 0 <= z < self.D and y < 40 and b != AIR:
+            self.grow(y + 1)
         if 0 <= x < self.W and 0 <= y < self.H and 0 <= z < self.D:
             self.cells[(y * self.D + z) * self.W + x] = self.pid(b)
 
@@ -103,6 +111,8 @@ class Map:
         if y0 > y1: y0, y1 = y1, y0
         if z0 > z1: z0, z1 = z1, z0
         i = self.pid(b)
+        if y1 >= self.H and b != AIR and y1 < 40:
+            self.grow(y1 + 1)
         for y in range(max(0, y0), min(self.H - 1, y1) + 1):
             for z in range(max(0, z0), min(self.D - 1, z1) + 1):
                 base = (y * self.D + z) * self.W

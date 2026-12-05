@@ -26,5 +26,6 @@ public class ExtraMod implements ModInitializer {
 		MeiwakuTab.add(() -> ExtraItems.ALARM_CLOCK);
 		MeiwakuTab.add(() -> ExtraItems.SLIME_BUCKET);
 		MeiwakuTab.add(() -> ExtraItems.SMOKE_BOMB);
+		MeiwakuTab.add(() -> ExtraItems.TRASH_BAG);
 	}
 }

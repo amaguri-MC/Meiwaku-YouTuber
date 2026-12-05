@@ -161,11 +161,46 @@ public class ShoppingCartEntity extends Entity {
 		return new Vec3(-Math.sin(r), 0.0, Math.cos(r));
 	}
 
+	// ---------------------------------------------------------------- 車輪の見た目（クライアントのみ。物理には使わない）
+	/** 車輪の転がり角（度）と前輪の首振り角（度）。前の値は補間用。 */
+	public float wheelRoll, wheelRollO, swivel, swivelO;
+	private double wLastX, wLastZ;
+	private boolean wInit;
+
+	private void tickWheels() {
+		this.wheelRollO = this.wheelRoll;
+		this.swivelO = this.swivel;
+		double dx = this.getX() - this.wLastX, dz = this.getZ() - this.wLastZ;
+		boolean had = this.wInit;
+		this.wLastX = this.getX();
+		this.wLastZ = this.getZ();
+		this.wInit = true;
+		if (!had) return;
+		double dist = Math.sqrt(dx * dx + dz * dz);
+		if (dist > 0.01) {
+			float travel = (float) Math.toDegrees(Math.atan2(-dx, dz)); // heading() と同じ向きの定義
+			float rel = Mth.wrapDegrees(travel - this.getYRot());
+			float sign = 1.0F;
+			if (Math.abs(rel) > 90.0F) { rel = Mth.wrapDegrees(rel + 180.0F); sign = -1.0F; } // 後退
+			rel = Mth.clamp(rel, -70.0F, 70.0F);
+			this.swivel += Mth.wrapDegrees(rel - this.swivel) * 0.35F;
+			this.wheelRoll += sign * (float) Math.toDegrees(dist / 0.13); // 車輪の半径 約0.13 ブロック
+		} else {
+			this.swivel += Mth.wrapDegrees(0.0F - this.swivel) * 0.05F; // 止まっているときはゆっくり戻る
+		}
+		this.wheelRoll = this.wheelRoll % 360.0F;
+		this.wheelRollO = Mth.wrapDegrees(this.wheelRollO - this.wheelRoll) + this.wheelRoll; // 周回の境目で補間が逆回りしない
+	}
+
 	// ---------------------------------------------------------------- 毎tick
 	@Override
 	public void tick() {
 		super.tick();
-		if (this.level().isClientSide() || !(this.level() instanceof ServerLevel sl)) return;
+		if (this.level().isClientSide()) {
+			this.tickWheels();
+			return;
+		}
+		if (!(this.level() instanceof ServerLevel sl)) return;
 
 		ServerPlayer driver = null;
 		for (Entity p : this.getPassengers()) {

@@ -18,13 +18,13 @@ public class MapDataTest {
 		if (!ok) { fails++; System.out.println("FAIL: " + msg); }
 	}
 
-	static final String[] NAMES = {"mall", "furniture", "road", "office", "staffroom", "convenience", "family_restaurant", "library", "school", "station", "park", "arcade", "cinema", "road2", "road3"};
+	static final String[] NAMES = {"mall", "furniture", "road", "office", "staffroom", "convenience", "family_restaurant", "library", "school", "station", "park", "arcade", "cinema", "road2", "road3", "home", "house1", "house2", "house3"};
 	static final Set<String> PROPS = Set.of("product_shelf", "chair", "office_chair", "sofa", "school_chair", "office_desk", "teacher_desk",
 		"cash_register", "copy_machine", "cola_bottle", "whoopee_cushion", "banana_peel", "toy_spider",
 		"auto_door", "drink_bar", "call_button", "hot_snack_case", "ufo_catcher", "punching_machine", "medal_pusher", "movie_seat", "movie_screen",
-		"ticket_gate", "vault_box", "gym_mat", "fountain_core", "noise_meter", "train_rail_marker");
+		"ticket_gate", "vault_box", "gym_mat", "fountain_core", "noise_meter", "train_rail_marker", "upload_pc");
 	static final Set<String> FACING_PROPS = Set.of("product_shelf", "chair", "office_chair", "sofa", "school_chair", "office_desk", "teacher_desk",
-		"cash_register", "copy_machine", "auto_door", "drink_bar", "hot_snack_case", "ufo_catcher", "punching_machine", "medal_pusher", "movie_seat", "movie_screen", "ticket_gate", "noise_meter");
+		"cash_register", "copy_machine", "auto_door", "drink_bar", "hot_snack_case", "ufo_catcher", "punching_machine", "medal_pusher", "movie_seat", "movie_screen", "ticket_gate", "noise_meter", "upload_pc");
 	static final Set<String> PRODUCTS = Set.of("snack", "drink", "cola", "toy", "toilet_paper", "veggie", "appliance", "empty");
 	static final Set<String> SEATS = Set.of("chair", "office_chair", "sofa", "school_chair", "movie_seat");
 	static final List<String> DIRS = List.of("north", "east", "south", "west");

@@ -142,7 +142,17 @@ def nuru():
     return tone * 0.9 + wet + pop
 
 
+def shaka():
+    # 紙・ビニールのシャカッ: 帯域ノイズを 2 回短く
+    t = t_axis(0.4)
+    n = rng.normal(0, 1, len(t))
+    hi = n - lowpass(n, 5)
+    e = np.exp(-t * 22) + 0.7 * np.exp(-np.clip(t - 0.11, 0, None) * 26) * (t > 0.11)
+    return hi * e * np.minimum(1, t / 0.002)
+
+
 SOUNDS = {
+    'shaka': (shaka, 'ゴミを拾う'),
     'pa_chime': (pa_chime, 'ピンポンパンポーン♪'),
     'mic_on': (mic_on, 'マイクのスイッチ'),
     'pon': (pon, 'エレベーターのポーン'),

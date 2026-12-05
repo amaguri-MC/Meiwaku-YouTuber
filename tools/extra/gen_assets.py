@@ -237,6 +237,49 @@ def build_alarm_clock():
     ]})
 
 
+def art_trash_bag():
+    c = Canvas()
+    K, KD, KL = '#3b3f4a', '#23262e', '#5a6070'
+    c.ellipse(8, 10, 5.6, 4.8, K)
+    c.poly([(5, 7), (11, 7), (10, 3), (6, 3)], K)
+    c.line(6, 3, 5, 1, KD); c.line(10, 3, 11, 1, KD); c.line(7, 3, 8, 1, KD)     # 結び口
+    c.line(6, 5, 10, 5, '#d8281f'); c.line(6, 6, 10, 6, '#a81c14')               # しばるひも
+    c.px(5, 9, KL); c.px(5, 10, KL); c.px(6, 8, KL); c.px(11, 12, KD); c.px(10, 13, KD)
+    c.px(9, 10, '#d9dce4'); c.px(10, 9, '#9aa0aa')                               # はみ出たゴミ
+    c.outline()
+    save16(c, 'item', 'trash_bag')
+
+
+def build_trash():
+    s = Sheet('trash', 'block')
+    s.flat('can', '#b8bfc9', 'metal'); s.flat('can_d', '#6a7078', 'metal'); s.flat('red', '#d8281f', 'bright')
+    s.flat('paper', '#ecebe4', 'fabric'); s.flat('paper_d', '#bdbcb2', 'fabric')
+    s.flat('bottle', '#7fc8e8', 'bright'); s.flat('cap', '#2f6fd8', 'bright')
+    def bag(cv):
+        cv.rect(0, 0, 7, 7, '#f2c12a')
+        cv.rect(1, 2, 6, 5, '#d8281f'); cv.px(3, 3, '#fff3c4'); cv.px(4, 4, '#fff3c4')
+    s.paint('bag', bag)
+    s.flat('bag_d', '#a8801a', 'metal')
+    s.save()
+    t = s.uv
+    kinds = {
+        'can': [box([6, 0, 6.5], [9.5, 4, 10], {'sides': t('can'), 'up': t('can_d'), 'down': t('can_d')}),
+                box([6, 1.2, 6.4], [9.6, 2.8, 10.1], {'sides': t('red')}),
+                box([4, 0, 3], [7.5, 3.5, 4.8], {'all': t('can')})],
+        'paper': [box([5, 0, 5], [9, 3, 9], {'all': t('paper')}), box([6, 3, 6], [8.5, 4, 8.5], {'all': t('paper_d')}),
+                  box([9, 0, 7], [11.5, 2, 9.5], {'all': t('paper_d')}), box([3, 0, 8], [5, 1.5, 10], {'all': t('paper')})],
+        'bottle': [box([3, 0, 6], [11, 2.5, 9.5], {'all': t('bottle')}), box([11, 0.7, 7], [13, 1.9, 8.4], {'all': t('cap')}),
+                   box([6, 0.2, 5.9], [8, 2.3, 9.6], {'all': t('paper')})],
+        'snack': [box([3.5, 0, 4], [12.5, 0.8, 11], {'up': t('bag'), 'sides': t('bag_d'), 'down': t('bag_d')}),
+                  box([3.5, 0.8, 4], [12.5, 1.6, 4.8], {'all': t('bag_d')}), box([3.5, 0.8, 10.2], [12.5, 1.6, 11], {'all': t('bag_d')})],
+    }
+    variants = {}
+    for k, els in kinds.items():
+        write_json(os.path.join(ASSETS, 'models', 'block', 'trash_' + k + '.json'), model('meiwaku:block/trash', els))
+        variants['kind=' + k] = {'model': 'meiwaku:block/trash_' + k}
+    write_json(os.path.join(ASSETS, 'blockstates', 'trash.json'), {'variants': variants})
+
+
 def build_slime_floor():
     cv = Canvas()
     base = (110, 214, 74)
@@ -373,7 +416,7 @@ def facing_blockstate(name):
 
 
 def build_defs():
-    for n in ('pa_microphone', 'staff_uniform', 'slime_bucket', 'smoke_bomb'):
+    for n in ('pa_microphone', 'staff_uniform', 'slime_bucket', 'smoke_bomb', 'trash_bag'):
         flat_item_model(n); item_def(n, 'meiwaku:item/' + n)
     item_def('cardboard_box', 'meiwaku:item/cardboard_box')
     item_def('rolling_chair', 'meiwaku:item/rolling_chair')
@@ -411,6 +454,11 @@ def lang():
         'item.meiwaku.cardboard_box': '段ボール箱',
         'item.meiwaku.slime_bucket': 'スライムバケツ',
         'item.meiwaku.smoke_bomb': '煙玉',
+        'item.meiwaku.trash_bag': 'ゴミ袋',
+        'block.meiwaku.trash': 'ゴミ',
+        'meiwaku.extra.trash.picked': 'ゴミを拾った！',
+        'meiwaku.extra.trash.empty': 'ゴミ袋はからっぽだ',
+        'meiwaku.extra.cleanup.shelf': '商品棚を元に戻した！',
         'item.meiwaku.rolling_chair': 'キャスター椅子',
         'item.meiwaku.pa_console': '放送卓',
         'item.meiwaku.elevator_panel': 'エレベーター操作盤',
@@ -440,7 +488,7 @@ def lang():
 
 
 def main():
-    art_pa_microphone(); art_staff_uniform(); art_slime_bucket(); art_smoke_bomb()
+    art_pa_microphone(); art_staff_uniform(); art_slime_bucket(); art_trash_bag(); build_trash(); art_smoke_bomb()
     build_pa_console(); build_elevator_panel(); build_alarm_clock(); build_slime_floor(); build_rolling_chair()
     build_equipment(); build_defs(); recipes(); lang()
     print('generated')

@@ -39,6 +39,15 @@
    "meiwaku:channel/ban"
   ]
  },
+ "extra.shaka": {
+  "sounds": [
+   {
+    "name": "meiwaku:extra/shaka",
+    "pitch": 1.0
+   }
+  ],
+  "subtitle": "meiwaku.extra.sub.shaka"
+ },
  "extra.pa_chime": {
   "sounds": [
    {

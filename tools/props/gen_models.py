@@ -252,20 +252,6 @@ def shelf_tex_name(p):
     return 'product_shelf_' + p
 
 
-# ---------------------------------------------------------------- 実体カート（アイテムモデル）
-def cart_boxes():
-    b = [(2, 3, 1, 14, 4, 13, METAL), (2, 3, 1, 14, 4, 2, METAL_D)]
-    b += [(2, 4, 12, 14, 11, 13, GRAY_L), (2, 4, 1, 3, 11, 13, GRAY_L), (13, 4, 1, 14, 11, 13, GRAY_L)]
-    b += [(3, 4, 12.2, 13, 5, 12.8, METAL_D), (3, 7, 12.2, 13, 8, 12.8, METAL_D), (3, 10, 12.2, 13, 11, 12.8, METAL_D),
-          (2.8, 4, 4, 3, 11, 5, METAL_D), (2.8, 4, 8, 3, 11, 9, METAL_D), (13, 4, 4, 13.2, 11, 5, METAL_D),
-          (13, 4, 8, 13.2, 11, 9, METAL_D)]
-    b += [(2, 4, 0, 3, 13, 1, RED), (13, 4, 0, 14, 13, 1, RED), (2, 13, 0, 14, 14, 1, RED), (3, 3, 1, 4, 4, 2, RED)]
-    for x, z in ((2, 1), (12, 1), (2, 10), (12, 10)):
-        b += [(x, 1, z, x + 2, 3, z + 2, METAL_D), (x, 0, z, x + 2, 1, z + 2, BLACK)]
-    b += [(6, 4, 4, 10, 6, 8, ORANGE), (7, 6, 5, 9, 8, 7, YELLOW)]  # 荷物（おもちゃのブロック風）
-    return b
-
-
 def main():
     # ---------- 3Dブロックモデル ----------
     furn = {
@@ -329,19 +315,7 @@ def main():
         for f, y in FACING_Y.items():
             parts.append({'when': {'facing': f, 'product': p}, 'apply': {'model': 'meiwaku:block/product_shelf_' + p, 'y': y}})
     wjson(os.path.join(ASSETS, 'blockstates', 'product_shelf.json'), {'multipart': parts})
-    # shopping_cart（エンティティ描画にも使うアイテムモデル。自前の display を持つ）
-    t = TexGroup('shopping_cart')
-    disp = {
-        'gui': {'rotation': [30, 225, 0], 'translation': [0, 0, 0], 'scale': [0.62, 0.62, 0.62]},
-        'ground': {'rotation': [0, 0, 0], 'translation': [0, 3, 0], 'scale': [0.4, 0.4, 0.4]},
-        'fixed': {'rotation': [0, 0, 0], 'translation': [0, 0, 0], 'scale': [1, 1, 1]},
-        'thirdperson_righthand': {'rotation': [75, 45, 0], 'translation': [0, 2.5, 0], 'scale': [0.4, 0.4, 0.4]},
-        'firstperson_righthand': {'rotation': [0, 45, 0], 'translation': [0, 2, 0], 'scale': [0.4, 0.4, 0.4]},
-        'head': {'rotation': [0, 0, 0], 'translation': [0, 12, 0], 'scale': [0.5, 0.5, 0.5]},
-    }
-    wjson(os.path.join(ASSETS, 'models', 'item', 'shopping_cart.json'),
-          model_json(t, cart_boxes(), 'meiwaku:item/shopping_cart', parent=None, display=disp))
-    t.save('item')
+    # shopping_cart は gen_cart.py が作る（複数パーツ・64x64）
 
 
 FACING_Y = {'north': 0, 'east': 90, 'south': 180, 'west': 270}

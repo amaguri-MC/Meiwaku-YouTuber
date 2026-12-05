@@ -22,6 +22,8 @@ public final class ExtraSounds {
 	public static final SoundEvent CRASH = reg("crash");
 	/** 煙玉の「ボフッ」 */
 	public static final SoundEvent PUFF = reg("puff");
+	/** ゴミを拾う「シャカッ」 */
+	public static final SoundEvent SHAKA = reg("shaka");
 	/** スライムの「ヌルッ」 */
 	public static final SoundEvent NURU = reg("nuru");
 

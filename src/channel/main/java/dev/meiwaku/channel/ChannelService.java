@@ -87,7 +87,7 @@ public final class ChannelService {
 		Channel ch = data.channel(p.getUUID());
 		ensureName(ch, p);
 		long now = server.overworld().getGameTime();
-		int ban = ch.banned(now) ? (int) ((ch.banUntil - now + 19) / 20) : 0;
+		int ban = 0;  // 時間で待たされる停止は廃止（BAN は即リセット）
 
 		List<Snapshot.ClipInfo> clips = new ArrayList<>();
 		if (s.pc()) {
@@ -231,7 +231,6 @@ public final class ChannelService {
 		Channel ch = data.channel(p.getUUID());
 		long now = server.overworld().getGameTime();
 		if (!ch.started && !p.isCreative()) { update(p, NOT_STARTED, false); return; }
-		if (ch.banned(now)) { update(p, "チャンネル停止中のためアップロードできません", false); return; }
 
 		Set<UUID> chosen = new LinkedHashSet<>();
 		if (!csv.isBlank()) for (String part : csv.split(",")) {
@@ -272,7 +271,8 @@ public final class ChannelService {
 		ch.videos.add(v);
 		ch.trim();
 		for (Map.Entry<String, Integer> e : r.typeCounts().entrySet()) ch.typeUses.merge(e.getKey(), e.getValue(), Integer::sum);
-		ch.flame += r.flameGain();
+		double flameBefore = ch.flame;
+		ch.flame = Math.max(0.0, ch.flame + r.flameGain());
 
 		// --- SDカードを空にする（選んだクリップを抜く） ---
 		clearClips(p, chosen, headers);
@@ -283,17 +283,34 @@ public final class ChannelService {
 		String msg = "アップロードしました！ 再生数が伸びるのを待とう";
 		boolean ok = true;
 		if (ch.flame >= VideoScoring.BAN_FLAME) {
-			ch.banUntil = now + ChannelBalance.BAN_TICKS;
-			ch.flame = ChannelBalance.BAN_FLAME_HOLD;
-			msg = "炎上しすぎてチャンネルが停止されました…";
+			// 時間で待たされる停止はなし。即 BAN → チャンネルを最初から → 少し後に「再デビュー！」
+			ch.resetForBan();
+			REDEBUT.put(p.getUUID(), now + REDEBUT_DELAY_TICKS);
+			msg = "チャンネルが停止されました…最初からやり直し！";
 			ok = false;
 			playSound(p, ChannelRegistry.SND_BAN, 1.0F);
-			telop(p, "チャンネル停止！ やりすぎです", Telop.BAN);
+			celebrate(p, "このチャンネルは停止されました", "登録者・再生数・動画・所持金がリセットされます", ChannelPayloads.Celebrate.BAN);
 			server.getPlayerList().broadcastSystemMessage(
 				Component.literal("【速報】" + ch.name + " が炎上でチャンネル停止になりました"), false);
+		} else {
+			if (r.flameGain() < 0) telop(p, "好感度アップ！ 炎上度 " + Math.round(flameBefore) + "% → " + Math.round(ch.flame) + "%", Telop.UNBAN);
+			int lv = ChannelBalance.warnLevelCrossed(flameBefore, ch.flame);
+			if (lv > 0) warn(p, lv);
 		}
 		data.setDirty();
 		update(p, msg, ok);
+	}
+
+	private static final Map<UUID, Long> REDEBUT = new ConcurrentHashMap<>();
+	private static final long REDEBUT_DELAY_TICKS = 100;
+
+	/** 炎上度が 50 / 80 / 95% を越えた時の段階警告（テロップ + スマホ通知）。 */
+	private static void warn(ServerPlayer p, int level) {
+		String head = level == 1 ? "炎上注意報" : level == 2 ? "炎上警報" : "BAN寸前！好感度を回復しよう";
+		String how = level == 3 ? "ゴミ拾い・人助け・片付けを撮ってアップ！" : "ゴミ拾い・人助け・片付けを動画に撮ってアップすると好感度が戻るよ";
+		telop(p, head, Telop.WARN);
+		playSound(p, ChannelRegistry.SND_BAN, 0.6F);
+		p.sendSystemMessage(Component.literal("【スマホ通知】" + head + "（炎上度 " + (int) ChannelBalance.WARN_FLAME[level - 1] + "% 超え） " + how), false);
 	}
 
 	/** 選んだクリップをSDカードから抜く。全部抜ければ空のカードになる。 */
@@ -359,17 +376,18 @@ public final class ChannelService {
 			}
 			// 再生ボタン（登録者 10 万人・100 万人）。到達の瞬間に 1 回だけ授与
 			if (owner != null) { int before = ch.awards; checkAwards(owner, ch); if (ch.awards != before) dirty = true; }
-			// 炎上度は時間で減る
-			if (ch.flame > 0 && !ch.banned(now)) {
-				ch.flame = Math.max(0.0, ch.flame - VideoScoring.FLAME_DECAY_PER_SECOND);
+			// 炎上度は時間ではほぼ減らない（ごくゆっくり。回復の主役は「良いことの動画」）
+			if (ch.flame > 0) {
+				ch.flame = Math.max(0.0, ch.flame - ChannelBalance.FLAME_DECAY_PER_SECOND);
 				dirty = true;
 			}
-			// 停止が解ける
-			if (ch.banUntil != 0 && now >= ch.banUntil) {
-				ch.banUntil = 0;
-				ch.flame = Math.min(ch.flame, ChannelBalance.UNBAN_FLAME_CAP);
-				dirty = true;
-				if (owner != null) telop(owner, "チャンネル停止が解除されました", Telop.UNBAN);
+			// BAN 後の再デビュー
+			Long due = REDEBUT.get(en.getKey());
+			if (due != null && now >= due && owner != null) {
+				REDEBUT.remove(en.getKey());
+				playSound(owner, ChannelRegistry.SND_FANFARE, 1.0F);
+				celebrate(owner, "再デビュー！", "ゼロからもう一回。今度は好感度も大事に", ChannelPayloads.Celebrate.START);
+				update(owner, "再デビューしました！", true);
 			}
 		}
 		if (dirty) data.setDirty();
@@ -380,7 +398,7 @@ public final class ChannelService {
 				ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
 				if (p == null) { it.remove(); continue; }
 				Channel ch = data.find(e.getKey());
-				if (ch != null && (ch.hasGrowing() || ch.banUntil != 0)) send(p, false, e.getValue(), "", true);
+				if (ch != null && ch.hasGrowing()) send(p, false, e.getValue(), "", true);
 			}
 		}
 	}
@@ -516,7 +534,6 @@ public final class ChannelService {
 		StringBuilder sb = new StringBuilder();
 		sb.append("登録者 ").append(ch.subs).append(" / 総再生 ").append(ch.totalViews).append(" / 所持金 ").append(ch.money)
 			.append("円 / 炎上度 ").append(Math.round(ch.flame * 10) / 10.0).append(" / 動画 ").append(ch.videos.size()).append("本");
-		if (ch.banned(now)) sb.append(" / 停止中（あと ").append((ch.banUntil - now) / 20).append("秒）");
 		for (int i = Math.max(0, ch.videos.size() - 3); i < ch.videos.size(); i++) {
 			Video v = ch.videos.get(i);
 			sb.append("\n  ・").append(v.title).append("  現在").append(v.views).append(" / 最終").append(v.finalViews)

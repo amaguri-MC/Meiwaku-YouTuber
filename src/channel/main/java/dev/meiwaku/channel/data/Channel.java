@@ -67,6 +67,18 @@ public final class Channel {
 		return null;
 	}
 
+	/** BAN: 登録者・総再生・動画・所持金・再生ボタンの記録・炎上度をゼロに戻す（名前と開始済みは残す。持ち物はここでは触らない）。 */
+	public void resetForBan() {
+		subs = 0;
+		money = 0;
+		totalViews = 0;
+		flame = 0;
+		banUntil = 0;
+		awards = 0;
+		typeUses.clear();
+		videos.clear();
+	}
+
 	public boolean banned(long gameTime) { return banUntil > gameTime; }
 
 	public boolean hasGrowing() {

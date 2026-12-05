@@ -183,5 +183,47 @@ public final class NpcLines {
 	public static final String[] BRIBE_NO = {"勤務中だ", "そんなものでは動かん", "気持ちだけもらっておく"};
 	public static final String ESCORT_AFTER = "二度と来るなよ！";
 
+	// ---------------------------------------------------------------- 人助け・好感度
+
+	/** 良いこと（ゴミ拾い・人助け・片付け）を見た周りの NPC の好意的なセリフ。 */
+	public static final String[] PRAISE = {"えらい！", "助かります！", "いい人だなぁ…", "ありがとう！", "素敵！", "立派ねぇ", "見直した！", "なんて親切な…"};
+
+	private static final String[] THANKS_GENERIC = {"ありがとうございます！", "助かりました！", "本当に助かった…！", "あなたは命の恩人です！", "感動しました…！", "なんて優しいんだ！"};
+	private static final Map<NpcRole, String[]> THANKS_SPECIFIC = new EnumMap<>(NpcRole.class);
+	static {
+		THANKS_SPECIFIC.put(NpcRole.SHOPPER, new String[] {"お買い物、続けられます！"});
+		THANKS_SPECIFIC.put(NpcRole.PEDESTRIAN, new String[] {"いい街ですね、ここは"});
+		THANKS_SPECIFIC.put(NpcRole.CLERK, new String[] {"お客様…ありがとうございます！", "今度サービスしますね！"});
+		THANKS_SPECIFIC.put(NpcRole.OFFICE_WORKER, new String[] {"これで定時で帰れます！"});
+		THANKS_SPECIFIC.put(NpcRole.BOSS, new String[] {"君、見どころがあるな！"});
+		THANKS_SPECIFIC.put(NpcRole.TEACHER, new String[] {"先生、感動しました！"});
+		THANKS_SPECIFIC.put(NpcRole.PRINCIPAL, new String[] {"君は表彰ものですぞ！"});
+		THANKS_SPECIFIC.put(NpcRole.STUDENT, new String[] {"マジ神！ありがと！"});
+		THANKS_SPECIFIC.put(NpcRole.LIBRARIAN, new String[] {"本当に助かりました。静かに感謝を…"});
+		THANKS_SPECIFIC.put(NpcRole.PARK_VISITOR, new String[] {"今日はいい散歩日和だ！"});
+		THANKS_SPECIFIC.put(NpcRole.WAITER, new String[] {"ドリンク1杯サービスします！"});
+	}
+
+	/** お礼のセリフ（役ごと。共通＋役専用で必ず5個以上）。 */
+	public static List<String> thanksPool(NpcRole role) {
+		Set<String> set = new LinkedHashSet<>();
+		String[] sp = THANKS_SPECIFIC.get(role);
+		if (sp != null) for (String l : sp) set.add(l);
+		for (String l : THANKS_GENERIC) set.add(l);
+		return new ArrayList<>(set);
+	}
+
+	public static String thanks(NpcRole role, Random rnd) {
+		List<String> p = thanksPool(role);
+		return p.get(rnd.nextInt(p.size()));
+	}
+
+	/** お願いの頼みセリフ（種類ごとに5個以上）。 */
+	public static final String[] ASK_LOST = {"財布を落としたみたい…探してくれませんか？", "大事な鍵をなくしました…近くにあるはず！", "スマホがない…！探してもらえませんか？", "落とし物をしてしまって…お願いします！", "このへんで何か落としたんです…助けて！"};
+	public static final String[] ASK_DELIVER = {"この荷物、届けてもらえませんか？", "お届け物をお願いしたいんです！", "手が離せなくて…この荷物を運んで！", "急ぎの荷物なんです、お願いします！", "ちょっと頼まれてくれませんか？荷物です！"};
+	public static final String[] ASK_GUIDE = {"道に迷っちゃって…案内してくれませんか？", "目的地まで一緒に来てもらえませんか？", "初めての街で迷子です…助けて！", "あそこまで道案内をお願いします！", "ついて行っていいですか？道が分からなくて…"};
+	public static final String[] REMIND = {"お願い、よろしくね！", "待ってますよ！", "頼りにしてます！", "どうなりましたか？", "あと少し、お願いします！"};
+	public static final String[] REQUEST_FAIL = {"あ、もういいです…", "…また今度にします", "誰か他の人に頼みます…", "残念…でも大丈夫です", "もう大丈夫です、ありがとう…"};
+
 	private NpcLines() {}
 }

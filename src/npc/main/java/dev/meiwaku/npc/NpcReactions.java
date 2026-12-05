@@ -30,6 +30,8 @@ public final class NpcReactions {
 		double radius = ReactionRules.radius(type, e.intensity());
 		Vec3 pos = e.pos();
 		Player cause = e.actor() == null ? null : level.getPlayerByUUID(e.actor());
+		boolean good = ReactionRules.isGood(type);
+		if (good && cause != null) NpcGoodDeeds.grant(level, cause.getUUID()); // 警備員・店員は30秒追わない
 
 		AABB box = new AABB(pos.x - radius, pos.y - 8, pos.z - radius, pos.x + radius, pos.y + 8, pos.z + radius);
 		List<NpcEntity> near = level.getEntitiesOfClass(NpcEntity.class, box,
@@ -47,6 +49,10 @@ public final class NpcReactions {
 			double dist = Math.sqrt(n.distanceToSqr(pos));
 			ReactionRules.Decision d = ReactionRules.decide(type, n.role(), isVictim, dist, radius, RNG);
 			if (d == null) continue;
+			if (good) { // 好意的な反応（お礼を言う本人＝助けられた NPC は自分のお礼セリフがあるので除く）
+				if (!isVictim) n.praise(cause);
+				continue;
+			}
 			n.reactInternal(d.first(), cause, isVictim);
 			if (d.then() != null) n.queue(d.then(), d.thenDelay(), cause);
 		}

@@ -5,10 +5,6 @@
 		"meiwaku:sofa",
 		"meiwaku:school_chair",
 		"meiwaku:whoopee_cushion",
-		"#minecraft:stairs",
-		{
-			"id": "meiwaku:movie_seat",
-			"required": false
-		}
+		"#minecraft:stairs"
 	]
 }

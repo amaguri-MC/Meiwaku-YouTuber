@@ -12,14 +12,14 @@ public final class ChannelBalance {
 	/** 撮れ高→再生数は少し上向きのカーブ（撮れ高が半分なら再生数は約 0.4 倍）。基準の撮れ高は「30 秒に撮れ高を詰め込んだ動画」くらい。 */
 	public static final double VIEW_SCORE_EXP = 1.3, VIEW_SCORE_REF = 900.0;
 	/** 登録者による伸び (1 + subs/これ)^0.5。 */
-	public static final double VIEW_SUBS_SCALE = 250;
+	public static final double VIEW_SUBS_SCALE = 270;
 	/** バズる確率と倍率（5〜20 倍）。 */
 	public static final double BUZZ_CHANCE = 0.04;
 	public static final double BUZZ_MIN = 5.0, BUZZ_RANGE = 15.0;
 
 	// --- 登録者（1 再生あたりの増加率 = BASE + SAT × 満足度、さらに高評価率を掛ける） ---
 	public static final double SUB_RATE_BASE = 0.010;
-	public static final double SUB_RATE_SAT = 0.22;
+	public static final double SUB_RATE_SAT = 0.30;
 	/** 満足度 = 1 - exp(-撮れ高 / これ)。 */
 	public static final double SATISFACTION_SCALE = 600.0;
 
@@ -27,14 +27,25 @@ public final class ChannelBalance {
 	public static final double AGAIN_PER_USE = 0.04, AGAIN_MAX = 0.4;
 
 	// --- お金（再生数とは別係数。1 本目で最安の道具が 2〜3 個、5 本目くらいでドローン） ---
-	public static final double YEN_PER_VIEW = 0.045;
+	public static final double YEN_PER_VIEW = 0.053;
 
 	// --- 炎上 ---
-	public static final double FLAME_SCALE = 2.0;
+	public static final double FLAME_SCALE = 1.3;
 	public static final double FLAME_CAP_PER_VIDEO = 70.0;
 	public static final double BAN_FLAME = 100.0;
+	/** 良いことの動画 1 本で下がる炎上度の上限。 */
+	public static final double RECOVER_CAP_PER_VIDEO = 60.0;
+	/** 警告の段階（炎上度 %）。アップ後に初めて越えたとき警告。 */
+	public static final double[] WARN_FLAME = {50.0, 80.0, 95.0};
+
+	/** アップ前後の炎上度から、新しく越えた最も高い警告段階（0 = なし、1〜3）。 */
+	public static int warnLevelCrossed(double before, double after) {
+		int lv = 0;
+		for (int i = 0; i < WARN_FLAME.length; i++) if (before < WARN_FLAME[i] && after >= WARN_FLAME[i]) lv = i + 1;
+		return lv;
+	}
 	/** 1 秒あたりの炎上度の自然減。 */
-	public static final double FLAME_DECAY_PER_SECOND = 1.0 / 6.0;
+	public static final double FLAME_DECAY_PER_SECOND = 1.0 / 900.0;
 	/** チャンネル停止の長さ（実時間 3 分 = 3600 tick）。 */
 	public static final long BAN_TICKS = 3600L;
 	/** 停止中に下がらない炎上度（停止時にここへ）／停止が解けたときの上限。 */
