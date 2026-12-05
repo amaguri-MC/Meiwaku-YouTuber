@@ -10,7 +10,7 @@ public final class ShopCatalog {
 	public record Entry(String id, int price) {}
 
 	public static final List<Entry> ENTRIES = List.of(
-		new Entry("sd_card", 500),
+		new Entry("sd_card", 100),
 		new Entry("camera", 3000),
 		new Entry("mentos", 120),
 		new Entry("cola", 150),
@@ -31,7 +31,10 @@ public final class ShopCatalog {
 		new Entry("slime_bucket", 900),
 		new Entry("staff_uniform", 1000),
 		new Entry("pa_microphone", 1800),
-		new Entry("drone", 4000));
+		new Entry("drone", 4000),
+		// camera 担当の機材
+		new Entry("camera_stand", 1500),
+		new Entry("remote_button", 800));
 
 	/** 買えない（表に無い）なら -1。 */
 	public static int price(String id) {

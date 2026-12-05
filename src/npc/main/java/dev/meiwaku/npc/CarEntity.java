@@ -4,6 +4,7 @@ import dev.meiwaku.core.npc.Reaction;
 import dev.meiwaku.core.prank.PrankEvent;
 import dev.meiwaku.core.prank.PrankEvents;
 import dev.meiwaku.core.prank.PrankType;
+import dev.meiwaku.npc.logic.CarWait;
 import dev.meiwaku.npc.logic.NpcSkins;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -36,8 +37,10 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * 箱型の車。lane の地点を順に走る（最後→最初に戻る）。乗れない・殴っても壊れない（/kill は効く）。
- * 前方8ブロックにプレイヤー/NPC がいればクラクション＋減速して止まる。
- * 3ブロック以内に急に飛び出されたら止まりきれず「はねる」。
+ * 前方8ブロックにプレイヤー・NPC・前の車がいれば減速して手前で止まって待つ（車間をあける）。
+ * クラクション（CAR_HONK）は前にいるのがプレイヤーのときだけ。
+ * 3ブロック以内にプレイヤーが急に飛び出したときだけ止まりきれず「はねる」。NPC と他の車は絶対にはねない。
+ * 車同士の衝突判定・押し合いは無し（玉突きしない）。
  */
 public class CarEntity extends PathfinderMob {
 	private static final EntityDataAccessor<Integer> DATA_COLOR = SynchedEntityData.defineId(CarEntity.class, EntityDataSerializers.INT);
@@ -58,6 +61,9 @@ public class CarEntity extends PathfinderMob {
 	private int stopTicks;
 	private int hitCooldown;
 	private Set<UUID> seenAhead = new HashSet<>();
+	private final CarWait wait = new CarWait();
+	private UUID ignored;
+	private long ignoreUntil;
 
 	public CarEntity(EntityType<? extends PathfinderMob> type, Level level) {
 		super(type, level);
@@ -82,6 +88,9 @@ public class CarEntity extends PathfinderMob {
 
 	public void setColorIndex(int c) { entityData.set(DATA_COLOR, Math.floorMod(c, NpcSkins.CAR_COLORS)); }
 
+	/** NPC が道路を避けるために読む（lane の地点列。最後→最初も走る）。 */
+	public List<BlockPos> lane() { return java.util.Collections.unmodifiableList(lane); }
+
 	public void setLane(List<BlockPos> points) {
 		lane.clear();
 		for (BlockPos p : points) lane.add(p.immutable());
@@ -100,9 +109,25 @@ public class CarEntity extends PathfinderMob {
 	@Override
 	public boolean isPushable() { return false; }
 
-	/** 車体は固い（プレイヤーは通り抜けられず、屋根に乗れる）。 */
+	/** 車体は固い（プレイヤーは通り抜けられず、屋根に乗れる）。ただし車同士は衝突しない。 */
 	@Override
-	public boolean canBeCollidedWith(Entity other) { return true; }
+	public boolean canBeCollidedWith(Entity other) { return !(other instanceof CarEntity); }
+
+	@Override
+	public boolean canCollideWith(Entity other) { return !(other instanceof CarEntity) && super.canCollideWith(other); }
+
+	/** 他の車を押さない・押されない（玉突きしない）。 */
+	@Override
+	public void push(Entity other) {
+		if (!(other instanceof Player)) return; // NPC・車には力を加えない
+		super.push(other);
+	}
+
+	@Override
+	protected void doPush(Entity other) {
+		if (!(other instanceof Player)) return;
+		super.doPush(other);
+	}
 
 	/** 殴っても壊れない。/kill などの無敵貫通ダメージだけ通す。 */
 	@Override
@@ -188,14 +213,20 @@ public class CarEntity extends PathfinderMob {
 			Vec3 rel = e.position().subtract(pos);
 			double along = rel.x * fwd.x + rel.z * fwd.z;
 			double side = Math.abs(rel.x * right.x + rel.z * right.z);
-			double d = along - NOSE - e.getBbWidth() / 2.0; // 車の鼻先からの距離
+			double half = e instanceof CarEntity ? NOSE : e.getBbWidth() / 2.0; // 前の車は車体の長さぶん（車間をあける）
+			double d = along - NOSE - half; // 車の鼻先からの距離
 			if (d < -2.5 || d > LOOK_AHEAD) continue;
+			if (e.getUUID().equals(ignored) && level.getGameTime() < ignoreUntil) continue; // 待ちきれず無視した相手
+			if (e instanceof CarEntity c) { // 同じ向きに走る前の車だけ見る（対向・交差の車では止まらない＝デッドロックしない）
+				Vec3 cf = c.forwardVec();
+				if (cf.x * fwd.x + cf.z * fwd.z < 0.5 || along <= 0) continue;
+			}
 			if (side > 1.0 + e.getBbWidth() / 2.0 + 0.25) continue;
 			if (d < nearestD) { nearestD = d; nearest = e; }
 			if (d > 3.0) {
 				nowSeen.add(e.getUUID());
-			} else if (!seenAhead.contains(e.getUUID()) && speed > 0.08 && hitCooldown <= 0 && suddenHit == null) {
-				suddenHit = e; // 急に飛び出された
+			} else if (e instanceof Player && !seenAhead.contains(e.getUUID()) && speed > 0.08 && hitCooldown <= 0 && suddenHit == null) {
+				suddenHit = e; // プレイヤーに急に飛び出された（はねるのはプレイヤーだけ）
 			}
 		}
 		seenAhead = nowSeen;
@@ -204,12 +235,24 @@ public class CarEntity extends PathfinderMob {
 			hit(level, suddenHit, fwd);
 			vt = 0;
 		} else if (nearest != null) {
-			vt = Math.min(vt, Math.max(0.0, (nearestD - 2.6) * 0.09));
-			if (honkCooldown <= 0 && nearestD < LOOK_AHEAD) honk(level, nearest);
+			double gap = nearest instanceof CarEntity ? 3.2 : 2.6;
+			vt = Math.min(vt, Math.max(0.0, (nearestD - gap) * 0.09));
+			if (nearestD < 1.2) vt = 0; // 手前で必ず止まる（はねない）
+			if (nearest instanceof Player && honkCooldown <= 0 && nearestD < LOOK_AHEAD) honk(level, nearest);
 			if (speed > 0.2 && vt < speed - 0.1 && brakeSoundCooldown <= 0) {
 				level.playSound(null, getX(), getY(), getZ(), NpcSounds.CAR_BRAKE, SoundSource.NEUTRAL, 1.2F, 0.95F + getRandom().nextFloat() * 0.1F);
 				brakeSoundCooldown = 50;
 			}
+		}
+
+		// 同じ相手の前で止まり続けたら: NPC には避けてもらう。待ちが解けないときは相手を無視して走り出す
+		CarWait.Kind wk = nearest instanceof Player ? CarWait.Kind.PLAYER : nearest instanceof CarEntity ? CarWait.Kind.CAR : CarWait.Kind.NPC;
+		CarWait.Action wa = wait.tick(nearest == null ? null : nearest.getUUID(), wk, nearest != null && speed < 0.02);
+		if (wa == CarWait.Action.ASK_NPC_MOVE && nearest instanceof NpcEntity n) {
+			n.brain().stepOffRoad(this);
+		} else if (wa == CarWait.Action.IGNORE && nearest != null) {
+			ignored = nearest.getUUID();
+			ignoreUntil = level.getGameTime() + 100;
 		}
 
 		// 速度の更新（加速はゆっくり・ブレーキは強い）
@@ -223,7 +266,12 @@ public class CarEntity extends PathfinderMob {
 	private boolean isObstacleCandidate(LivingEntity e) {
 		if (e == this || e.isDeadOrDying()) return false;
 		if (e instanceof Player p) return !p.isSpectator();
-		return e instanceof NpcEntity;
+		return e instanceof NpcEntity || e instanceof CarEntity;
+	}
+
+	Vec3 forwardVec() {
+		double rad = Math.toRadians(getYRot());
+		return new Vec3(-Math.sin(rad), 0, Math.cos(rad));
 	}
 
 	private void halt() {
@@ -235,17 +283,17 @@ public class CarEntity extends PathfinderMob {
 	/** クラクション（＋ CAR_HONK）。 */
 	private void honk(ServerLevel level, LivingEntity at) {
 		honkCooldown = 60;
+		if (!(at instanceof Player)) return; // 鳴らすのはプレイヤーが前にいるときだけ（NPC・車には鳴らさず撮れ高も出さない）
 		level.playSound(null, getX(), getY(), getZ(), NpcSounds.CAR_HONK, SoundSource.NEUTRAL, 1.6F, 1.0F);
-		UUID actor = at instanceof Player ? at.getUUID() : null;
-		PrankEvents.fire(new PrankEvent(level, PrankType.CAR_HONK, position(), actor, at, 1.0F, "車"));
-		if (at instanceof NpcEntity n) n.react(Reaction.STARTLED, this); // 道にいる NPC は驚く
+		PrankEvents.fire(new PrankEvent(level, PrankType.CAR_HONK, position(), at.getUUID(), at, 1.0F, "車"));
 	}
 
 	/** 止まりきれず、はねる。大きくノックバック＋少しダメージ（CAR_HIT）。 */
 	private void hit(ServerLevel level, LivingEntity victim, Vec3 fwd) {
+		if (!(victim instanceof Player)) return; // NPC・他の車は絶対にはねない
 		hitCooldown = 40;
 		stopTicks = 50;
-		float dmg = victim instanceof Player ? 4.0F : 6.0F;
+		float dmg = 4.0F;
 		victim.hurtServer(level, level.damageSources().generic(), dmg);
 		victim.setDeltaMovement(fwd.x * 1.5, 0.55, fwd.z * 1.5);
 		victim.hurtMarked = true;
@@ -254,7 +302,6 @@ public class CarEntity extends PathfinderMob {
 		level.playSound(null, getX(), getY(), getZ(), NpcSounds.CAR_BRAKE, SoundSource.NEUTRAL, 1.4F, 1.0F);
 		UUID actor = victim instanceof Player ? victim.getUUID() : null;
 		PrankEvents.fire(new PrankEvent(level, PrankType.CAR_HIT, victim.position(), actor, victim, 1.5F, "車"));
-		if (victim instanceof NpcEntity n) n.reactInternal(Reaction.SLIP_FALL, null, true); // はねられた NPC は転がる
 		NpcReactions.broadcast(level, victim.position(), 12.0, Reaction.STARTLED, victim instanceof Player ? victim : null,
 			victim instanceof NpcEntity n2 ? n2 : null, 6);
 	}

@@ -20,6 +20,24 @@ final class MapApiImpl implements MapApi {
 		return e == null ? Optional.empty() : Optional.of(new Vec3(e.exitX(), e.exitY(), e.exitZ()));
 	}
 
+	/** home の spawn を最優先、無ければ road の出口、無ければ最後に建てたマップの出口。 */
+	@Override
+	public Optional<Vec3> startPoint(ServerLevel level) {
+		String dim = dimKey(level);
+		MapStore.Entry home = null, road = null, last = null;
+		for (MapStore.Entry e : MapStore.get(level.getServer()).all()) {
+			if (!e.dim().equals(dim)) continue;
+			last = e;
+			if (e.name().equals("home")) home = e;
+			if (e.name().equals("road")) road = e;
+		}
+		if (home != null) {
+			return Optional.of(home.hasSpawn() ? new Vec3(home.spawnX(), home.spawnY(), home.spawnZ()) : new Vec3(home.exitX(), home.exitY(), home.exitZ()));
+		}
+		MapStore.Entry pick = road != null ? road : last;
+		return pick == null ? Optional.empty() : Optional.of(new Vec3(pick.exitX(), pick.exitY(), pick.exitZ()));
+	}
+
 	static String dimKey(ServerLevel level) {
 		return level.dimension().identifier().toString();
 	}

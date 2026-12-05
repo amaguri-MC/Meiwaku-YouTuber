@@ -13,6 +13,9 @@ public interface MapApi {
 	/** pos を含むマップの出口（つまみ出し先）。外なら empty。 */
 	Optional<Vec3> exitPoint(ServerLevel level, BlockPos pos);
 
+	/** /meiwaku start で立つ場所（建てた街の道路の出口。無ければ最後に建てたマップの出口）。何も建っていなければ empty。 */
+	default Optional<Vec3> startPoint(ServerLevel level) { return Optional.empty(); }
+
 	Holder HOLDER = new Holder();
 
 	static MapApi get() { return HOLDER.value; }

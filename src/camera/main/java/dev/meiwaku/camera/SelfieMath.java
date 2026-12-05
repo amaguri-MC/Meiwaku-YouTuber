@@ -1,28 +1,14 @@
 package dev.meiwaku.camera;
 
 /**
- * 自撮りカメラと撮影視野の計算（MC 非依存の純 Java）。
- * クライアント（Camera への Mixin）とサーバー（CameraFrame の記録）が同じ式を使うためのクラス。
+ * 録画カメラの視野の計算（MC 非依存の純 Java）。
  * 角度は Minecraft の規約: yaw=0 が +Z（南）、yaw=90 が -X（西）、pitch は下向きが正。
  */
 public final class SelfieMath {
-	/** 自撮りの腕の長さ（本人の目からカメラまで）。 */
-	public static final double DISTANCE = 1.4;
-	/** 壁に近づいても残す最小距離。 */
-	public static final double MIN_DISTANCE = 0.35;
-	/** 壁にめり込まないよう手前で止める余白。 */
-	public static final double WALL_MARGIN = 0.25;
-	/** 録画のカメラの縦 FOV（度）。 */
+	/** 録画のカメラの縦 FOV の既定値（度）。クライアントから届かない tick はこれを使う。 */
 	public static final float FOV = 70.0F;
-
-	/** カメラの位置と向き。 */
-	public record Pose(double x, double y, double z, float yaw, float pitch) {}
-
-	/** yaw の水平前方向の X 成分。 */
-	public static double dirX(float yaw) { return -Math.sin(Math.toRadians(yaw)); }
-
-	/** yaw の水平前方向の Z 成分。 */
-	public static double dirZ(float yaw) { return Math.cos(Math.toRadians(yaw)); }
+	/** クライアントが送ったカメラ位置を信じる最大距離（プレイヤーの目から）。 */
+	public static final double VIEW_TRUST_RANGE = 8.0;
 
 	/** yaw/pitch の視線方向（単位ベクトル）。 */
 	public static double[] lookDir(float yaw, float pitch) {
@@ -30,31 +16,17 @@ public final class SelfieMath {
 		return new double[] { -Math.sin(Math.toRadians(yaw)) * cp, -Math.sin(Math.toRadians(pitch)), Math.cos(Math.toRadians(yaw)) * cp };
 	}
 
-	/** 通常撮影（目の位置と向きそのまま）。 */
-	public static Pose normal(double eyeX, double eyeY, double eyeZ, float yaw, float pitch) {
-		return new Pose(eyeX, eyeY, eyeZ, yaw, pitch);
+	/** クライアントが送ったカメラ位置を採用してよいか（プレイヤーの目から VIEW_TRUST_RANGE 以内で、数値が有限）。 */
+	public static boolean trustView(double eyeX, double eyeY, double eyeZ, double x, double y, double z) {
+		if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return false;
+		double dx = x - eyeX, dy = y - eyeY, dz = z - eyeZ;
+		return dx * dx + dy * dy + dz * dz <= VIEW_TRUST_RANGE * VIEW_TRUST_RANGE;
 	}
 
-	/**
-	 * 自撮り: 本人の正面 distance ブロック・目の高さに置き、本人の目の方を向く。
-	 * distance は {@link #clipDistance} で壁に合わせて縮めた値を渡す。
-	 */
-	public static Pose selfie(double eyeX, double eyeY, double eyeZ, float yaw, double distance) {
-		double x = eyeX + dirX(yaw) * distance;
-		double z = eyeZ + dirZ(yaw) * distance;
-		return new Pose(x, eyeY, z, wrapDegrees(yaw + 180.0F), 0.0F);
-	}
-
-	/** 自撮りで壁の有無を調べる光線の長さ（本人の目から、余白込み）。 */
-	public static double probeLength() { return DISTANCE + WALL_MARGIN; }
-
-	/**
-	 * 壁に合わせた距離。hitDistance は目から正面方向の最初の障害物までの距離（当たらなければ負の値か NaN）。
-	 * 結果は MIN_DISTANCE 〜 DISTANCE。
-	 */
-	public static double clipDistance(double hitDistance) {
-		if (Double.isNaN(hitDistance) || hitDistance < 0 || hitDistance >= probeLength()) return DISTANCE;
-		return Math.max(MIN_DISTANCE, Math.min(DISTANCE, hitDistance - WALL_MARGIN));
+	/** FOV を 20〜130 度に収める（数値が壊れていたら既定値）。 */
+	public static float clampFov(float fov) {
+		if (!Float.isFinite(fov)) return FOV;
+		return Math.max(20.0F, Math.min(130.0F, fov));
 	}
 
 	/** 視野の円錐の半角（度）。縦 FOV の半分（35度）と 16:9 の横の半角（約51度）の中間あたりを取る。 */

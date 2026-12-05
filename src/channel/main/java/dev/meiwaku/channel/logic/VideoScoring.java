@@ -18,17 +18,17 @@ import java.util.Map;
  * </pre>
  */
 public final class VideoScoring {
-	public static final double VIEW_COEF = 1.6;
-	public static final double YEN_PER_VIEW = 0.5;
-	/** 何も映らない区間がこれ（tick）を超えると間延び（30 秒）。 */
-	public static final int BORING_GAP_TICKS = 600;
+	public static final double VIEW_COEF = ChannelBalance.VIEW_COEF;
+	public static final double YEN_PER_VIEW = ChannelBalance.YEN_PER_VIEW;
+	/** 何も映らない区間がこれ（tick）を超えると間延び（10 秒）。 */
+	public static final int BORING_GAP_TICKS = 200;
 	/** 別種のネタが続けて起きたらコンボとみなす間隔（10 秒）。 */
 	public static final int COMBO_WINDOW_TICKS = 200;
-	public static final double FLAME_SCALE = 5.0;
-	public static final double FLAME_CAP_PER_VIDEO = 70.0;
+	public static final double FLAME_SCALE = ChannelBalance.FLAME_SCALE;
+	public static final double FLAME_CAP_PER_VIDEO = ChannelBalance.FLAME_CAP_PER_VIDEO;
 	/** 炎上度がこれ以上でチャンネル停止。 */
-	public static final double BAN_FLAME = 100.0;
-	public static final double DEFAULT_BUZZ_CHANCE = 0.04;
+	public static final double BAN_FLAME = ChannelBalance.BAN_FLAME;
+	public static final double DEFAULT_BUZZ_CHANCE = ChannelBalance.BUZZ_CHANCE;
 	private static final double[] DECAY = {1.0, 0.7, 0.5, 0.35};
 
 	/** 全クリップをつないだ通し時間軸での撮れ高タグ。 */
@@ -103,7 +103,7 @@ public final class VideoScoring {
 			int n = seen.merge(t.type(), 1, Integer::sum) - 1;
 			counts.merge(t.type().name(), 1, Integer::sum);
 			int past = in.pastUses() == null ? 0 : in.pastUses().getOrDefault(t.type().name(), 0);
-			double again = 1.0 - Math.min(0.4, 0.04 * past);
+			double again = 1.0 - Math.min(ChannelBalance.AGAIN_MAX, ChannelBalance.AGAIN_PER_USE * past);
 			double v = t.type().score * t.intensity() * (t.onCamera() ? 1.0 : 0.25) * decay(n) * again;
 			contrib[i] = v;
 			base += v;
@@ -139,8 +139,10 @@ public final class VideoScoring {
 		// --- 5. 間延び（映っているネタが 30 秒以上ない区間） ---
 		double boringFactor = boring(tags, duration);
 
-		double core = (base + variety + combo) * (1.0 + talkMul) * boringFactor;
-		double talkBonus = (base + variety + combo) * talkMul * boringFactor + talkAdd;
+		// 長い動画（SDカードを複数枚つなぐ）は少しだけ有利。2 倍の長さでも 2 倍にはならない
+		double lengthFactor = ChannelBalance.lengthFactor(duration);
+		double core = (base + variety + combo) * (1.0 + talkMul) * boringFactor * lengthFactor;
+		double talkBonus = (base + variety + combo) * talkMul * boringFactor * lengthFactor + talkAdd;
 		double score = Math.max(0.0, core + talkAdd);
 
 		// --- 6. 炎上度 ---
@@ -150,21 +152,21 @@ public final class VideoScoring {
 
 		// --- 7. 再生数 ---
 		long seed = in.seed();
-		double mult = VIEW_COEF * Math.sqrt(1.0 + Math.max(0, in.subscribers()) / 1000.0);
+		double mult = Math.sqrt(1.0 + Math.max(0, in.subscribers()) / ChannelBalance.VIEW_SUBS_SCALE);
 		double heat = 1.0 + Math.min(0.4, flame * 0.006);
 		double noise = 0.8 + 0.5 * rand(seed, 1);
 		boolean buzz = score > 20.0 && rand(seed, 2) < in.buzzChance();
-		double buzzMult = buzz ? 5.0 + 15.0 * Math.pow(rand(seed, 3), 2.0) : 1.0;
+		double buzzMult = buzz ? ChannelBalance.BUZZ_MIN + ChannelBalance.BUZZ_RANGE * Math.pow(rand(seed, 3), 2.0) : 1.0;
 		double floorViews = 2.0 + Math.floor(Math.pow(rand(seed, 4), 2.0) * 40.0);
-		long views = (long) (floorViews + score * mult * noise * heat * buzzMult);
+		long views = (long) (floorViews + ChannelBalance.viewsFromScore(score) * mult * noise * heat * buzzMult);
 
 		// --- 8. 評価・登録者・お金 ---
-		double sat = 1.0 - Math.exp(-score / 600.0);
+		double sat = 1.0 - Math.exp(-score / ChannelBalance.SATISFACTION_SCALE);
 		double goodRate = clamp(0.55 + 0.40 * sat - Math.min(0.35, flame * 0.01), 0.20, 0.98);
 		long likes = likesFor(views, goodRate);
-		double subRate = 0.004 + 0.020 * sat;
+		double subRate = ChannelBalance.SUB_RATE_BASE + ChannelBalance.SUB_RATE_SAT * sat;
 		long subs = (long) Math.floor(views * subRate * goodRate + rand(seed, 5));
-		long money = (long) Math.floor(views * YEN_PER_VIEW);
+		long money = ChannelBalance.moneyFor(views, in.subscribers());
 
 		return new Result(score, base, variety, combo, talkBonus, boringFactor, k, combos, onCam, duration,
 			views, buzz, buzzMult, likes, goodRate, Math.max(0, subs), money, flame, counts);
@@ -203,7 +205,7 @@ public final class VideoScoring {
 	private static double clamp(double v, double lo, double hi) { return Math.max(lo, Math.min(hi, v)); }
 
 	/** 炎上度の自然減（1 秒あたり）。 */
-	public static final double FLAME_DECAY_PER_SECOND = 1.0 / 20.0;
+	public static final double FLAME_DECAY_PER_SECOND = ChannelBalance.FLAME_DECAY_PER_SECOND;
 
 	private VideoScoring() {}
 }

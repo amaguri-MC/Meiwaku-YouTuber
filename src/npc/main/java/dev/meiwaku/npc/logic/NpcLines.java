@@ -178,6 +178,9 @@ public final class NpcLines {
 	public static final String LOST_TARGET = "くそっ、見失った…";
 	public static final String CHASE_GIVEUP = "はぁ、はぁ…二度と来ないで…";
 	public static final String CALM_DOWN = "ふぅ…";
+	/** 警備員への差し入れ（買収）。 */
+	public static final String[] BRIBE_OK = {"…今回だけだぞ", "…見なかったことにする", "ありがとう。今回は目をつぶろう", "うまい…今日は勤務外だ", "…ほら、行け。今回だけだ"};
+	public static final String[] BRIBE_NO = {"勤務中だ", "そんなものでは動かん", "気持ちだけもらっておく"};
 	public static final String ESCORT_AFTER = "二度と来るなよ！";
 
 	private NpcLines() {}

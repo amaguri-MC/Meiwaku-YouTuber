@@ -9,6 +9,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -35,6 +36,15 @@ public final class ChannelRegistry {
 	public static final Item SMARTPHONE = Registry.register(BuiltInRegistries.ITEM, SMARTPHONE_KEY,
 		new SmartphoneItem(new Item.Properties().setId(SMARTPHONE_KEY).stacksTo(1)));
 
+	public static final ResourceKey<Item> SILVER_KEY = ResourceKey.create(Registries.ITEM, Meiwaku.id("silver_play_button"));
+	public static final ResourceKey<Item> GOLD_KEY = ResourceKey.create(Registries.ITEM, Meiwaku.id("gold_play_button"));
+	/** 銀の再生ボタン（登録者10万人）。ショップでは買えない。 */
+	public static final Item SILVER_PLAY_BUTTON = Registry.register(BuiltInRegistries.ITEM, SILVER_KEY,
+		new Item(new Item.Properties().setId(SILVER_KEY).stacksTo(1).rarity(Rarity.RARE)));
+	/** 金の再生ボタン（登録者100万人）。 */
+	public static final Item GOLD_PLAY_BUTTON = Registry.register(BuiltInRegistries.ITEM, GOLD_KEY,
+		new Item(new Item.Properties().setId(GOLD_KEY).stacksTo(1).rarity(Rarity.EPIC)));
+
 	public static final SoundEvent SND_COIN = sound("channel.coin");
 	public static final SoundEvent SND_FANFARE = sound("channel.fanfare");
 	public static final SoundEvent SND_BAN = sound("channel.ban");
@@ -47,6 +57,8 @@ public final class ChannelRegistry {
 	static void init() {
 		MeiwakuTab.add(() -> UPLOAD_PC_ITEM);
 		MeiwakuTab.add(() -> SMARTPHONE);
+		MeiwakuTab.add(() -> SILVER_PLAY_BUTTON);
+		MeiwakuTab.add(() -> GOLD_PLAY_BUTTON);
 	}
 
 	private ChannelRegistry() {}

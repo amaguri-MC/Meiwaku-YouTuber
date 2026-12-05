@@ -91,6 +91,35 @@ public final class NpcWorld {
 		if (st.is(SEATS)) add(s.anySeats, p);
 	}
 
+	/** 車線（走っている車の lane）の中心からこの距離以内は「車道」。 */
+	public static final double LANE_HALF_WIDTH = 3.0;
+
+	/** pos が車道（近くの車の lane の線分から3ブロック以内）か。 */
+	public static boolean onLane(Level level, BlockPos pos) {
+		double px = pos.getX() + 0.5, pz = pos.getZ() + 0.5;
+		var box = new net.minecraft.world.phys.AABB(pos).inflate(64.0, 8.0, 64.0);
+		for (CarEntity car : level.getEntitiesOfClass(CarEntity.class, box)) {
+			List<BlockPos> lane = car.lane();
+			int n = lane.size();
+			if (n == 0) continue;
+			for (int i = 0; i < n; i++) {
+				BlockPos a = lane.get(i);
+				BlockPos b = lane.get((i + 1) % n);
+				if (Math.abs(a.getY() - pos.getY()) > 5 && Math.abs(b.getY() - pos.getY()) > 5) continue;
+				if (distToSegment(px, pz, a.getX() + 0.5, a.getZ() + 0.5, b.getX() + 0.5, b.getZ() + 0.5) < LANE_HALF_WIDTH) return true;
+			}
+		}
+		return false;
+	}
+
+	static double distToSegment(double px, double pz, double ax, double az, double bx, double bz) {
+		double dx = bx - ax, dz = bz - az;
+		double len2 = dx * dx + dz * dz;
+		double t = len2 < 1.0E-6 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len2));
+		double cx = ax + dx * t, cz = az + dz * t;
+		return Math.sqrt((px - cx) * (px - cx) + (pz - cz) * (pz - cz));
+	}
+
 	public static boolean passable(Level l, BlockPos p) {
 		return l.getBlockState(p).getCollisionShape(l, p).isEmpty();
 	}
@@ -149,7 +178,7 @@ public final class NpcWorld {
 			int x = home.getX() + (int) Math.round(Math.cos(ang) * dist);
 			int z = home.getZ() + (int) Math.round(Math.sin(ang) * dist);
 			BlockPos p = findStandable(l, new BlockPos(x, home.getY(), z), 2, 3);
-			if (p != null) return p;
+			if (p != null && !onLane(l, p)) return p; // ふだんは車道を歩かない
 		}
 		return null;
 	}

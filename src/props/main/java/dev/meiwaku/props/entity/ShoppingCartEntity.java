@@ -39,6 +39,7 @@ import net.minecraft.world.phys.Vec3;
  * 右クリックで乗る（WASD で運転・ダッシュで加速）／乗らずに殴ると押せる／低速で mob にぶつかると乗せられる。
  */
 public class ShoppingCartEntity extends Entity {
+	private static final double GRAVITY = 0.08;
 	private static final double ACCEL = 0.028;
 	private static final double ACCEL_DASH = 0.05;
 	private static final double ACCEL_BACK = 0.014;
@@ -68,6 +69,9 @@ public class ShoppingCartEntity extends Entity {
 
 	@Override
 	protected void addAdditionalSaveData(ValueOutput output) {}
+
+	@Override
+	protected double getDefaultGravity() { return GRAVITY; }
 
 	@Override
 	public boolean isPickable() { return true; }
@@ -136,7 +140,7 @@ public class ShoppingCartEntity extends Entity {
 				dir = dir.normalize();
 				this.setYRot((float) (Math.atan2(-dir.x, dir.z) * 57.29577951308232));
 				Vec3 v = this.getDeltaMovement();
-				this.setDeltaMovement(v.add(dir.scale(0.55)).add(0.0, 0.05, 0.0));
+				this.setDeltaMovement(v.x + dir.x * 0.55, Math.min(v.y, 0.0), v.z + dir.z * 0.55);
 				Fx.sound(level, this.position(), ModSounds.CART_ROLL, 0.8F, 1.1F);
 			}
 			return true;
@@ -207,12 +211,10 @@ public class ShoppingCartEntity extends Entity {
 		this.lastY = this.getY();
 		double sp = Math.sqrt(nx * nx + nz * nz);
 		if (sp > MAX_SPEED) { nx *= MAX_SPEED / sp; nz *= MAX_SPEED / sp; sp = MAX_SPEED; }
-		this.setDeltaMovement(nx, v.y, nz);
-		this.applyGravity();
-		if (this.isInWater()) {
-			Vec3 w = this.getDeltaMovement();
-			this.setDeltaMovement(w.x * 0.8, Math.max(w.y, -0.05) + 0.02, w.z * 0.8);
-		}
+		// 上向きの速度は持たない（外力・噴射・殴りで浮かない）。毎tick必ず重力で落とす。
+		double vy = Math.max(-3.9, Math.min(v.y, 0.0) - GRAVITY);
+		if (this.isInWater()) { nx *= 0.8; nz *= 0.8; vy = -0.03; }
+		this.setDeltaMovement(nx, vy, nz);
 
 		double preSpeed = Math.sqrt(nx * nx + nz * nz);
 		Vec3 travel = preSpeed > 1.0E-4 ? new Vec3(nx / preSpeed, 0.0, nz / preSpeed) : fwd;

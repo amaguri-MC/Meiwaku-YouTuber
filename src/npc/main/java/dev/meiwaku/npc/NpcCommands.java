@@ -25,9 +25,25 @@ final class NpcCommands {
 		for (NpcRole role : NpcRole.values()) {
 			npc.then(Commands.literal(role.name().toLowerCase(Locale.ROOT)).executes(c -> spawnNpc(c.getSource(), role)));
 		}
+		LiteralArgumentBuilder<CommandSourceStack> sec = Commands.literal("security");
+		for (NpcSettings.Security m : NpcSettings.Security.values()) {
+			sec.then(Commands.literal(m.name().toLowerCase(Locale.ROOT)).executes(c -> setSecurity(c.getSource(), m)));
+		}
+		npc.then(sec);
 		dispatcher.register(Commands.literal("meiwaku")
 			.then(npc)
 			.then(Commands.literal("car").executes(c -> spawnCar(c.getSource()))));
+	}
+
+	private static int setSecurity(CommandSourceStack src, NpcSettings.Security m) {
+		NpcSettings.get(src.getServer()).setSecurity(m);
+		String text = switch (m) {
+			case NORMAL -> "警備員: 通常";
+			case WEAK -> "警備員: 弱め（店員は警備員を呼べない・追跡10秒）";
+			case OFF -> "警備員: 無効（反応しない）";
+		};
+		src.sendSuccess(() -> Component.literal(text), true);
+		return 1;
 	}
 
 	private static int spawnNpc(CommandSourceStack src, NpcRole role) throws CommandSyntaxException {

@@ -34,6 +34,7 @@ public final class Video {
 		Codec.LONG.fieldOf("uploaded_ms").forGetter(v -> v.uploadedMs),
 		Codec.INT.fieldOf("duration").forGetter(v -> v.durationTicks),
 		Codec.LONG.fieldOf("final_views").forGetter(v -> v.finalViews),
+		Codec.LONG.optionalFieldOf("final_yen", 0L).forGetter(v -> v.finalYen),
 		Codec.INT.fieldOf("good_pct").forGetter(v -> v.goodPct),
 		Codec.INT.fieldOf("final_subs").forGetter(v -> v.finalSubs),
 		Codec.INT.fieldOf("age").forGetter(v -> v.age),
@@ -51,6 +52,8 @@ public final class Video {
 	public final int durationTicks;
 	/** 最終再生数（伸びきったときの値）。 */
 	public final long finalViews;
+	/** この動画で稼ぐお金の最終値（円）。再生数の伸びに合わせて払い出す。 */
+	public final long finalYen;
 	/** 高評価率（%）。 */
 	public final int goodPct;
 	/** この動画で増える登録者の最終値。 */
@@ -66,7 +69,7 @@ public final class Video {
 	public int flags;
 	public final List<Comment> comments;
 
-	public Video(UUID id, String title, List<UUID> clips, long uploadedMs, int durationTicks, long finalViews, int goodPct,
+	public Video(UUID id, String title, List<UUID> clips, long uploadedMs, int durationTicks, long finalViews, long finalYen, int goodPct,
 			int finalSubs, int age, long views, long paidYen, int gotSubs, int flags, List<Comment> comments) {
 		this.id = id;
 		this.title = title;
@@ -74,6 +77,7 @@ public final class Video {
 		this.uploadedMs = uploadedMs;
 		this.durationTicks = durationTicks;
 		this.finalViews = finalViews;
+		this.finalYen = finalYen;
 		this.goodPct = goodPct;
 		this.finalSubs = finalSubs;
 		this.age = age;

@@ -23,9 +23,12 @@ public class ChannelClient implements ClientModInitializer {
 			}));
 		ClientPlayNetworking.registerGlobalReceiver(ChannelPayloads.Telop.TYPE, (payload, context) ->
 			context.client().execute(() -> TelopHud.add(payload.text(), payload.kind())));
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> TelopHud.clear());
+		ClientPlayNetworking.registerGlobalReceiver(ChannelPayloads.Celebrate.TYPE, (payload, context) ->
+			context.client().execute(() -> BigTelopHud.show(payload.title(), payload.sub(), payload.kind())));
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { TelopHud.clear(); BigTelopHud.clear(); });
 
 		HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS, Meiwaku.id("channel_telop"), new TelopHud());
+		HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS, Meiwaku.id("channel_celebrate"), new BigTelopHud());
 	}
 
 	private static void onState(ChannelPayloads.State p) {

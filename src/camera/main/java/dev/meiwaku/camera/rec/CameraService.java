@@ -4,7 +4,8 @@ import dev.meiwaku.camera.CameraItems;
 import dev.meiwaku.camera.SdCardItem;
 import dev.meiwaku.camera.TimeFmt;
 import dev.meiwaku.camera.net.RecStatePayload;
-import dev.meiwaku.camera.net.SelfiePayload;
+import dev.meiwaku.camera.net.ViewPayload;
+import dev.meiwaku.camera.stand.CameraStandEntity;
 import dev.meiwaku.core.Meiwaku;
 import dev.meiwaku.core.MeiwakuComponents;
 import dev.meiwaku.core.prank.PrankEvent;
@@ -43,21 +44,29 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /** 録画の司令塔（サーバースレッド専用。声だけは音声スレッドから {@link #MIC} 経由で受ける）。 */
 public final class CameraService {
-	public enum StopReason { MANUAL, FULL, DEATH, LOGOUT, DROPPED, DIMENSION, SERVER_STOP }
+	public enum StopReason { MANUAL, FULL, DEATH, LOGOUT, DROPPED, DIMENSION, SERVER_STOP, SD_REMOVED, STAND_GONE }
+
+	/** クライアントが送ってきた実際のカメラ（録画中、毎 tick）。stamp = 受け取ったサーバー tick。 */
+	record View(double x, double y, double z, float yaw, float pitch, float fov, int perspective, int stamp) {}
+
+	/** 遠隔録画ボタンが届く範囲（ブロック）。 */
+	public static final double REMOTE_RANGE = 48.0;
 
 	/** 音声スレッドから受けた声の1フレーム。 */
 	record MicFrame(UUID speaker, byte[] opus, boolean whispering) {}
 
 	/** 録画者（UUID）→ 録画。挿入順。 */
 	private static final Map<UUID, ClipRecorder> RECORDERS = new LinkedHashMap<>();
-	/** 自撮りの状態（クライアントから受けた値）。 */
-	private static final Set<UUID> SELFIE = new HashSet<>();
+	/** 最新のカメラ（クライアントから受けた値）。 */
+	private static final Map<UUID, View> VIEWS = new HashMap<>();
+	private static final Map<UUID, Integer> LAST_REMOTE = new HashMap<>();
 	private static final Map<UUID, Integer> LAST_TOGGLE = new HashMap<>();
 	private static final Queue<MicFrame> MIC = new ConcurrentLinkedQueue<>();
 	private static final AtomicInteger MIC_SIZE = new AtomicInteger();
@@ -66,27 +75,30 @@ public final class CameraService {
 	private static volatile int activeCount;
 
 	public static void init() {
-		PayloadTypeRegistry.serverboundPlay().register(SelfiePayload.TYPE, SelfiePayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(ViewPayload.TYPE, ViewPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(RecStatePayload.TYPE, RecStatePayload.CODEC);
-		ServerPlayNetworking.registerGlobalReceiver(SelfiePayload.TYPE, (payload, context) -> {
+		ServerPlayNetworking.registerGlobalReceiver(ViewPayload.TYPE, (payload, context) -> {
 			ServerPlayer p = context.player();
-			if (payload.on()) SELFIE.add(p.getUUID());
-			else SELFIE.remove(p.getUUID());
+			if (!RECORDERS.containsKey(p.getUUID())) return; // 録画中だけ使う
+			VIEWS.put(p.getUUID(), new View(payload.x(), payload.y(), payload.z(), payload.yaw(), payload.pitch(),
+				payload.fov(), payload.perspective(), p.level().getServer().getTickCount()));
 		});
 
 		ServerTickEvents.END_SERVER_TICK.register(CameraService::tick);
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			UUID id = handler.getPlayer().getUUID();
 			stop(id, StopReason.LOGOUT);
-			SELFIE.remove(id);
+			VIEWS.remove(id);
 			LAST_TOGGLE.remove(id);
+			LAST_REMOTE.remove(id);
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			for (UUID id : new ArrayList<>(RECORDERS.keySet())) stop(id, StopReason.SERVER_STOP);
 		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			RECORDERS.clear();
-			SELFIE.clear();
+			VIEWS.clear();
+			LAST_REMOTE.clear();
 			LAST_TOGGLE.clear();
 			MIC.clear();
 			MIC_SIZE.set(0);
@@ -123,7 +135,7 @@ public final class CameraService {
 	/** 録画が1つでも動いているか（Mixin の足切り用）。 */
 	public static boolean active() { return activeCount > 0; }
 
-	static boolean selfieOn(UUID id) { return SELFIE.contains(id); }
+	static View viewOf(UUID id) { return VIEWS.get(id); }
 
 	// ---- 開始／停止 ----
 
@@ -168,6 +180,7 @@ public final class CameraService {
 	}
 
 	private static void finish(ClipRecorder r, StopReason reason) {
+		if (r.stand != null) { finishStand(r, reason); return; }
 		ServerPlayer p = r.player;
 		MinecraftServer server = r.level.getServer();
 		r.sendState(false);
@@ -201,6 +214,99 @@ public final class CameraService {
 		};
 		p.sendOverlayMessage(Component.literal(saved ? text + "（" + time + "）" : "録画できなかった（SDカードが無い）")
 			.withStyle(saved ? ChatFormatting.YELLOW : ChatFormatting.RED));
+	}
+
+	// ---- カメラスタンドと遠隔録画ボタン ----
+
+	/** スタンドが録画中か。 */
+	public static boolean isStandRecording(CameraStandEntity s) { return RECORDERS.containsKey(s.getUUID()); }
+
+	/** スタンドの録画を止める（録画中でなければ何もしない）。SD に保存してから返る。 */
+	public static void stopStand(CameraStandEntity s) { stop(s.getUUID(), StopReason.MANUAL); }
+
+	/** スタンドの録画を始める。0=開始 1=SD無し 2=SDいっぱい 3=すでに録画中。 */
+	static int startStand(CameraStandEntity s) {
+		if (RECORDERS.containsKey(s.getUUID())) return 3;
+		ItemStack sd = s.sd();
+		if (sd.getItem() != CameraItems.SD_CARD) return 1;
+		if (SdCardItem.remaining(sd) <= 0) return 2;
+		RECORDERS.put(s.getUUID(), new ClipRecorder(s, sd));
+		activeCount = RECORDERS.size();
+		s.setRecording(true);
+		playAt(s.level(), s.position(), CameraItems.REC_START);
+		return 0;
+	}
+
+	/** 遠隔録画ボタン。範囲内の自分のスタンドのどれかが録画中なら全部止め、無ければ全部始める。 */
+	public static void remoteToggle(ServerPlayer p) {
+		int now = p.level().getServer().getTickCount();
+		Integer last = LAST_REMOTE.get(p.getUUID());
+		if (last != null && now - last < 8) return;
+		LAST_REMOTE.put(p.getUUID(), now);
+		double lim = REMOTE_RANGE * REMOTE_RANGE;
+		List<Entity> found = p.level().getEntities((Entity) null, p.getBoundingBox().inflate(REMOTE_RANGE),
+			e -> e instanceof CameraStandEntity cs && !cs.isRemoved() && p.getUUID().equals(cs.owner()) && cs.distanceToSqr(p) <= lim);
+		if (found.isEmpty()) {
+			p.sendOverlayMessage(Component.translatable("meiwaku.camera.remote.none").withStyle(ChatFormatting.RED));
+			return;
+		}
+		boolean any = false;
+		for (Entity e : found) any |= isStandRecording((CameraStandEntity) e);
+		if (any) {
+			int n = 0;
+			for (Entity e : found) {
+				CameraStandEntity s = (CameraStandEntity) e;
+				if (isStandRecording(s)) { stopStand(s); n++; }
+			}
+			playSound(p, CameraItems.REC_STOP);
+			p.sendOverlayMessage(Component.translatable("meiwaku.camera.remote.stopped", n).withStyle(ChatFormatting.YELLOW));
+			return;
+		}
+		int started = 0, noSd = 0, full = 0;
+		for (Entity e : found) {
+			switch (startStand((CameraStandEntity) e)) {
+				case 0 -> started++;
+				case 1 -> noSd++;
+				case 2 -> full++;
+				default -> { }
+			}
+		}
+		if (started > 0) playSound(p, CameraItems.REC_START);
+		else playSound(p, CameraItems.SD_FULL);
+		p.sendOverlayMessage(Component.translatable("meiwaku.camera.remote.started", started, noSd + full)
+			.withStyle(started > 0 ? ChatFormatting.RED : ChatFormatting.YELLOW, ChatFormatting.BOLD));
+	}
+
+	private static void finishStand(ClipRecorder r, StopReason reason) {
+		CameraStandEntity stand = r.stand;
+		MinecraftServer server = r.level.getServer();
+		Recording rec = r.rec;
+		rec.durationTicks = r.tick;
+		stand.setRecording(false);
+		boolean saved = false;
+		if (rec.durationTicks >= 10 && stand.sd() == r.sd) {
+			ItemStack sd = r.sd;
+			List<UUID> clips = new ArrayList<>(sd.getOrDefault(MeiwakuComponents.CLIPS, List.of()));
+			clips.add(rec.id);
+			sd.set(MeiwakuComponents.CLIPS, List.copyOf(clips));
+			sd.set(MeiwakuComponents.USED_TICKS, SdCardItem.used(sd) + rec.durationTicks);
+			var future = RecordingStore.save(server, rec);
+			if (reason == StopReason.SERVER_STOP) future.join();
+			saved = true;
+		} else if (rec.durationTicks >= 10) {
+			Meiwaku.LOG.warn("スタンドの録画 {} の保存先 SD が無く破棄した", rec.id);
+		}
+		if (reason == StopReason.SERVER_STOP) return;
+		playAt(r.level, stand.position(), reason == StopReason.FULL ? CameraItems.SD_FULL : CameraItems.REC_STOP);
+		ServerPlayer owner = stand.owner() == null ? null : server.getPlayerList().getPlayer(stand.owner());
+		if (owner != null && (reason == StopReason.FULL || reason == StopReason.SD_REMOVED || !saved)) {
+			owner.sendOverlayMessage(Component.translatable(reason == StopReason.FULL ? "meiwaku.camera.stand.full" : "meiwaku.camera.stand.lost")
+				.withStyle(ChatFormatting.RED));
+		}
+	}
+
+	private static void playAt(net.minecraft.world.level.Level level, net.minecraft.world.phys.Vec3 pos, SoundEvent sound) {
+		level.playSound(null, pos.x, pos.y, pos.z, sound, SoundSource.PLAYERS, 1.0F, 1.0F);
 	}
 
 	/** 録画の保存先 SD。開始時の SD がまだ持ち物にあればそれ、無ければ入る SD を探す。 */
@@ -242,7 +348,7 @@ public final class CameraService {
 				if (speaker != null) r.addVoice(m, speaker);
 			}
 			StopReason reason = r.tick();
-			if (reason != null) stop(r.player.getUUID(), reason);
+			if (reason != null) stop(r.key(), reason);
 		}
 	}
 
@@ -251,7 +357,7 @@ public final class CameraService {
 	private static void onChat(ServerPlayer sender, String text) {
 		for (ClipRecorder r : RECORDERS.values()) {
 			if (sender.level() != r.level) continue;
-			if (sender.position().distanceToSqr(r.player.position()) > ClipRecorder.EVENT_RANGE * ClipRecorder.EVENT_RANGE) continue;
+			if (sender.position().distanceToSqr(r.anchor()) > ClipRecorder.EVENT_RANGE * ClipRecorder.EVENT_RANGE) continue;
 			r.addChat(sender, text);
 		}
 	}

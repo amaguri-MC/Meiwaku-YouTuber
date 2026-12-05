@@ -112,11 +112,44 @@ def phone_texture():
     return img
 
 
+def play_button(base, name):
+    """盾のような楯形の再生ボタン（銀/金）。16x16。縁は同系色の暗色。"""
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    edge = darker(base, 0.5)
+    # 楯の輪郭: 上は平ら、下は尖る
+    rows = {1: (2, 13), 2: (1, 14), 3: (1, 14), 4: (1, 14), 5: (1, 14), 6: (1, 14), 7: (1, 14), 8: (1, 14),
+            9: (2, 13), 10: (3, 12), 11: (4, 11), 12: (5, 10), 13: (6, 9), 14: (7, 8)}
+    for y, (x0, x1) in rows.items():
+        for x in range(x0, x1 + 1):
+            img.putpixel((x, y), edge)
+    for y, (x0, x1) in rows.items():
+        if y in (1, 14):
+            continue
+        for x in range(x0 + 1, x1):
+            if y == 13 and not (x0 + 1 < x < x1 - 0):
+                continue
+            img.putpixel((x, y), base)
+    for x in range(3, 13):                              # 上辺のハイライト
+        img.putpixel((x, 2), lighter(base, 1.3))
+    for y in range(3, 9):                               # 左側のハイライト
+        img.putpixel((2, y), lighter(base, 1.2))
+    # 再生マーク（赤の三角）
+    red = rgb("#e5322d")
+    for (x, y) in [(6, 4), (6, 5), (6, 6), (6, 7), (6, 8), (7, 5), (7, 6), (7, 7), (8, 6)]:
+        img.putpixel((x, y), red)
+    for (x, y) in [(5, 3), (5, 4), (5, 5), (5, 6), (5, 7), (5, 8), (5, 9), (6, 9), (7, 8), (8, 7), (9, 6), (8, 5), (7, 4), (6, 3)]:
+        if img.getpixel((x, y)) == base:
+            img.putpixel((x, y), darker(red, 0.55))
+    img.save(OUT / "item" / (name + ".png"))
+
+
 def main():
     (OUT / "block").mkdir(parents=True, exist_ok=True)
     (OUT / "item").mkdir(parents=True, exist_ok=True)
     block_texture().save(OUT / "block/upload_pc.png")
     phone_texture().save(OUT / "item/smartphone.png")
+    play_button(rgb("#c9d1e0"), "silver_play_button")
+    play_button(rgb("#ffc61a"), "gold_play_button")
     print("wrote", OUT / "block/upload_pc.png", OUT / "item/smartphone.png")
 
 

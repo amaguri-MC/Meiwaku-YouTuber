@@ -124,6 +124,38 @@ public class LogicTest {
 		check(!ReactionRules.canPursue(NpcRole.CLERK, u) && !ReactionRules.canPursue(NpcRole.SECURITY, u) && !ReactionRules.canPursue(NpcRole.WAITER, u), "disguised not pursued by staff");
 		check(ReactionRules.canPursue(NpcRole.TEACHER, u), "teacher still scolds disguised");
 		dev.meiwaku.core.PlayerStatus.setDisguise(u, null);
+		// 7e. 倒れた NPC: 10秒で起き上がらせ、30秒動けなければ消す。普通に立っていれば何も起きない
+		var lw = new dev.meiwaku.npc.logic.LyingWatch();
+		boolean stood = false, vanished = false;
+		for (int t = 1; t <= 700 && !vanished; t++) {
+			var a = lw.tick(true, false);
+			if (a == dev.meiwaku.npc.logic.LyingWatch.Action.STAND_UP) { stood = true; check(t >= 200, "stand up too early " + t); }
+			if (a == dev.meiwaku.npc.logic.LyingWatch.Action.VANISH) { vanished = true; check(t == 600, "vanish at " + t); }
+		}
+		check(stood && vanished, "stuck lying: stand up then vanish");
+		lw = new dev.meiwaku.npc.logic.LyingWatch();
+		for (int t = 0; t < 100; t++) lw.tick(true, false);
+		for (int t = 0; t < 2000; t++) check(lw.tick(false, false) == dev.meiwaku.npc.logic.LyingWatch.Action.NONE, "recovered NPC left alone");
+		lw = new dev.meiwaku.npc.logic.LyingWatch();
+		for (int t = 0; t < 3000; t++) check(lw.tick(true, t % 100 == 0) == dev.meiwaku.npc.logic.LyingWatch.Action.NONE, "moving NPC never vanishes");
+		// 7f. 車の待ち: NPC には避けてもらい、解けなければ無視して走る。前の車は10秒で無視。プレイヤーの前では待ち続ける
+		var cw = new dev.meiwaku.npc.logic.CarWait();
+		int asks = 0; boolean ign = false;
+		for (int t = 1; t <= 400 && !ign; t++) {
+			var a = cw.tick("npc1", dev.meiwaku.npc.logic.CarWait.Kind.NPC, true);
+			if (a == dev.meiwaku.npc.logic.CarWait.Action.ASK_NPC_MOVE) { asks++; check(t >= 200, "ask too early"); }
+			if (a == dev.meiwaku.npc.logic.CarWait.Action.IGNORE) { ign = true; check(t == 400, "ignore npc at " + t); }
+		}
+		check(asks >= 1 && ign, "npc wait: asked then ignored");
+		cw = new dev.meiwaku.npc.logic.CarWait();
+		ign = false;
+		for (int t = 1; t <= 300 && !ign; t++) ign = cw.tick("carA", dev.meiwaku.npc.logic.CarWait.Kind.CAR, true) == dev.meiwaku.npc.logic.CarWait.Action.IGNORE;
+		check(ign, "car wait ring resolves");
+		cw = new dev.meiwaku.npc.logic.CarWait();
+		for (int t = 0; t < 5000; t++) check(cw.tick("p", dev.meiwaku.npc.logic.CarWait.Kind.PLAYER, true) == dev.meiwaku.npc.logic.CarWait.Action.NONE, "player: wait forever");
+		cw = new dev.meiwaku.npc.logic.CarWait();
+		for (int t = 0; t < 150; t++) cw.tick("npc1", dev.meiwaku.npc.logic.CarWait.Kind.NPC, true);
+		check(cw.tick("npc1", dev.meiwaku.npc.logic.CarWait.Kind.NPC, false) == dev.meiwaku.npc.logic.CarWait.Action.NONE && cw.waited() == 0, "wait resets when moving");
 		// 8. スキンパス
 		for (NpcRole role : NpcRole.values()) {
 			check(NpcSkins.count(role) >= 3, "skins >=3 " + role);

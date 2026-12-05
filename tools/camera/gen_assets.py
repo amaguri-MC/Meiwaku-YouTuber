@@ -303,6 +303,91 @@ def drone_assets():
     write_ogg('drone_crash', crash_sound())
 
 
+# ---- カメラスタンド（三脚＋小さなカメラ）と遠隔録画ボタン ----
+STAND_SWATCH = {
+    'metal': (0, 0, 0x5A6070), 'metal_d': (4, 0, 0x343845), 'body': (8, 0, 0x4A5066), 'black': (12, 0, 0x15171C),
+    'lens': (0, 4, 0x1E3A7A), 'lamp_off': (4, 4, 0x6E2230), 'lamp_on': (8, 4, 0xFF2D3D), 'light': (12, 4, 0x8790AA),
+}
+
+
+def stand_texture():
+    img = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    for name, (u, v, c) in STAND_SWATCH.items():
+        col = hexc(c)
+        for y in range(4):
+            for x in range(4):
+                k = 0.88 if (x in (0, 3) or y in (0, 3)) else 1.0
+                img.putpixel((u + x, v + y), (int(col[0] * k), int(col[1] * k), int(col[2] * k), 255))
+    return img
+
+
+def sbox(frm, to, color, rot=None, axis='x', faces=None):
+    u, v, _ = STAND_SWATCH[color]
+    el = {'from': [round(x, 3) for x in frm], 'to': [round(x, 3) for x in to], 'faces': {}}
+    for f in ('north', 'south', 'east', 'west', 'up', 'down'):
+        c = (faces or {}).get(f)
+        uu, vv, _ = STAND_SWATCH[c] if c else (u, v, 0)
+        el['faces'][f] = {'uv': [uu, vv, uu + 4, vv + 4], 'texture': '#0'}
+    if rot:
+        el['rotation'] = {'angle': rot, 'axis': axis, 'origin': [8, 12, 8]}
+    return el
+
+
+def stand_model(rec):
+    els = []
+    # 三脚の脚: 後ろ（+Z が前なので -Z 側）と左右。上端の台座(y=11)から広がる
+    els.append(sbox((7.4, 0.5, 6.6), (8.6, 12, 7.8), 'metal', rot=22.5, axis='x'))    # 後ろ脚（後ろへ開く）
+    els.append(sbox((7.4, 0.5, 7.4), (8.6, 12, 8.6), 'metal', rot=-22.5, axis='z'))   # 右脚
+    els.append(sbox((7.4, 0.5, 7.4), (8.6, 12, 8.6), 'metal', rot=22.5, axis='z'))    # 左脚
+    els.append(sbox((6.5, 10.5, 6.5), (9.5, 12, 9.5), 'metal_d'))                      # 台座
+    els.append(sbox((7.5, 12, 7.5), (8.5, 13, 8.5), 'black'))                          # 雲台
+    # カメラ本体
+    els.append(sbox((5.5, 13, 5.5), (10.5, 16, 10.5), 'body', faces={'up': 'light'}))
+    els.append(sbox((6.7, 13.6, 10.5), (9.3, 15.4, 12.6), 'black', faces={'south': 'lens'}))  # レンズ
+    lamp = 'lamp_on' if rec else 'lamp_off'
+    els.append(sbox((9, 14.6, 5.2), (10, 15.4, 5.6), lamp))                            # 後ろの REC ランプ
+    if rec:
+        els.append(sbox((8.8, 14.4, 4.8), (10.2, 15.6, 5.2), 'lamp_on'))               # 点灯のにじみ
+    els.append(sbox((6, 13.5, 11.2), (6.6, 14.3, 11.6), 'lamp_on' if rec else 'lamp_off'))  # 前面の小ランプ
+    disp = lambda rot, sc, tr=(0, 0, 0): {'rotation': list(rot), 'translation': list(tr), 'scale': [sc, sc, sc]}
+    return {
+        'textures': {'0': 'meiwaku:item/camera_stand', 'particle': 'meiwaku:item/camera_stand'},
+        'elements': els,
+        'gui_light': 'side',
+        'display': {
+            'gui': disp((25, 215, 0), 0.8),
+            'ground': disp((0, 0, 0), 0.5),
+            'fixed': disp((0, 0, 0), 0.9),
+            'thirdperson_righthand': disp((10, 0, 0), 0.4),
+            'firstperson_righthand': disp((10, 160, 0), 0.4, (0, 2, 0)),
+        },
+    }
+
+
+def remote_button():
+    cv = Canvas()
+    cv.rect(5, 1, 10, 14, 0x4A5066)
+    cv.rect(5, 1, 5, 14, 0x6C7590)
+    cv.rect(10, 1, 10, 14, 0x343845)
+    cv.rect(7, 2, 8, 2, 0x8FD0FF)                 # 小さなアンテナ灯
+    cv.disc(7.5, 6.5, 2.6, 0xB01624)              # 大きな赤ボタン（縁）
+    cv.disc(7.5, 6.5, 1.8, 0xFF3045)
+    cv.set(6, 5, 0xFF9AA4)
+    for y in (10, 12):
+        cv.rect(6, y, 9, y, 0x9AA3B8)
+    return cv.image()
+
+
+def stand_assets():
+    tex = os.path.join(RES, 'textures', 'item')
+    stand_texture().save(os.path.join(tex, 'camera_stand.png'))
+    remote_button().save(os.path.join(tex, 'remote_button.png'))
+    for name, rec in (('camera_stand', False), ('camera_stand_rec', True)):
+        with open(os.path.join(RES, 'models', 'item', name + '.json'), 'w', encoding='utf-8') as f:
+            json.dump(stand_model(rec), f, ensure_ascii=False, indent='\t')
+            f.write('\n')
+
+
 def main():
     tex = os.path.join(RES, 'textures', 'item')
     os.makedirs(tex, exist_ok=True)
@@ -316,6 +401,7 @@ def main():
     # SD満杯: ブブー
     write_ogg('sd_full', buzz(150, 0.16) + silence(0.07) + buzz(150, 0.42))
     drone_assets()
+    stand_assets()
     print('generated into', RES)
 
 

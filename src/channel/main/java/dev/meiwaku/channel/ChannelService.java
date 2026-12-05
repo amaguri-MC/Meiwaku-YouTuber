@@ -3,6 +3,7 @@ package dev.meiwaku.channel;
 import dev.meiwaku.channel.data.Channel;
 import dev.meiwaku.channel.data.ChannelData;
 import dev.meiwaku.channel.data.Video;
+import dev.meiwaku.channel.logic.ChannelBalance;
 import dev.meiwaku.channel.logic.CommentGenerator;
 import dev.meiwaku.channel.logic.ShopCatalog;
 import dev.meiwaku.channel.logic.TitleGenerator;
@@ -40,6 +41,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 
 /** チャンネルのサーバー側ロジック: 画面を開く・アップ・視聴・購入・再生数の伸び・通知。 */
@@ -47,7 +49,6 @@ public final class ChannelService {
 	/** 開いている画面。pc=false はスマホ。 */
 	private record Session(boolean pc, ResourceKey<Level> dim, BlockPos pos) {}
 
-	private static final long BAN_TICKS = 24000L;
 	private static final Map<UUID, Session> VIEWERS = new HashMap<>();
 	/** クリップの Header キャッシュ（ファイルを毎回読まない）。 */
 	private static final Map<UUID, Recording.Header> HEADERS = new ConcurrentHashMap<>();
@@ -57,8 +58,11 @@ public final class ChannelService {
 	public static void openPc(ServerPlayer p, BlockPos pos) {
 		Session s = new Session(true, p.level().dimension(), pos);
 		VIEWERS.put(p.getUUID(), s);
-		send(p, true, s, "", true);
+		boolean ready = ChannelData.get(p.level().getServer()).channel(p.getUUID()).started || p.isCreative();
+		send(p, true, s, ready ? "" : NOT_STARTED, ready);
 	}
+
+	private static final String NOT_STARTED = "/meiwaku start で始めよう！（始めるまでアップロードと買い物はできません）";
 
 	public static void openPhone(ServerPlayer p) {
 		Session s = new Session(false, p.level().dimension(), BlockPos.ZERO);
@@ -121,7 +125,7 @@ public final class ChannelService {
 				if (BuiltInRegistries.ITEM.containsKey(id)) shop.add(new Snapshot.ShopInfo(e.id(), e.price()));
 			}
 		}
-		return new Snapshot(ch.name, ch.subs, ch.money, ch.totalViews, (int) Math.round(ch.flame), ban, clips, videos, shop, msg, ok);
+		return new Snapshot(ch.name, ch.subs, ch.money, ch.totalViews, (int) Math.round(ch.flame), ban, clips, videos, shop, msg, ok, ch.awards);
 	}
 
 	private static void ensureName(Channel ch, ServerPlayer p) {
@@ -226,6 +230,7 @@ public final class ChannelService {
 		ChannelData data = ChannelData.get(server);
 		Channel ch = data.channel(p.getUUID());
 		long now = server.overworld().getGameTime();
+		if (!ch.started && !p.isCreative()) { update(p, NOT_STARTED, false); return; }
 		if (ch.banned(now)) { update(p, "チャンネル停止中のためアップロードできません", false); return; }
 
 		Set<UUID> chosen = new LinkedHashSet<>();
@@ -261,7 +266,7 @@ public final class ChannelService {
 		if (title.isEmpty()) title = TitleGenerator.generate(tags, tags.isEmpty() && talkRatio > 0.3, (int) (seed & 0x7fffffff));
 		if (title.length() > 60) title = title.substring(0, 60);
 
-		Video v = new Video(vid, title, new ArrayList<>(chosen), System.currentTimeMillis(), r.durationTicks(), r.views(),
+		Video v = new Video(vid, title, new ArrayList<>(chosen), System.currentTimeMillis(), r.durationTicks(), r.views(), r.money(),
 			(int) Math.round(r.goodRate() * 100), (int) Math.min(Integer.MAX_VALUE, r.subscribersGained()), 0, 0, 0, 0,
 			r.buzz() ? Video.FLAG_BUZZ : 0, comments);
 		ch.videos.add(v);
@@ -278,8 +283,8 @@ public final class ChannelService {
 		String msg = "アップロードしました！ 再生数が伸びるのを待とう";
 		boolean ok = true;
 		if (ch.flame >= VideoScoring.BAN_FLAME) {
-			ch.banUntil = now + BAN_TICKS;
-			ch.flame = 70.0;
+			ch.banUntil = now + ChannelBalance.BAN_TICKS;
+			ch.flame = ChannelBalance.BAN_FLAME_HOLD;
 			msg = "炎上しすぎてチャンネルが停止されました…";
 			ok = false;
 			playSound(p, ChannelRegistry.SND_BAN, 1.0F);
@@ -324,6 +329,7 @@ public final class ChannelService {
 		int n = Math.max(1, Math.min(10, count));
 		ChannelData data = ChannelData.get(p.level().getServer());
 		Channel ch = data.channel(p.getUUID());
+		if (!ch.started && !p.isCreative()) { update(p, NOT_STARTED, false); return; }
 		long cost = (long) price * n;
 		if (ch.money < cost) { update(p, "お金が足りません（あと " + ViewGrowth.comma(cost - ch.money) + "円）", false); return; }
 		Item item = BuiltInRegistries.ITEM.getValue(id);
@@ -351,6 +357,8 @@ public final class ChannelService {
 				growVideos(ch, owner);
 				dirty = true;
 			}
+			// 再生ボタン（登録者 10 万人・100 万人）。到達の瞬間に 1 回だけ授与
+			if (owner != null) { int before = ch.awards; checkAwards(owner, ch); if (ch.awards != before) dirty = true; }
 			// 炎上度は時間で減る
 			if (ch.flame > 0 && !ch.banned(now)) {
 				ch.flame = Math.max(0.0, ch.flame - VideoScoring.FLAME_DECAY_PER_SECOND);
@@ -359,7 +367,7 @@ public final class ChannelService {
 			// 停止が解ける
 			if (ch.banUntil != 0 && now >= ch.banUntil) {
 				ch.banUntil = 0;
-				ch.flame = Math.min(ch.flame, 40.0);
+				ch.flame = Math.min(ch.flame, ChannelBalance.UNBAN_FLAME_CAP);
 				dirty = true;
 				if (owner != null) telop(owner, "チャンネル停止が解除されました", Telop.UNBAN);
 			}
@@ -387,7 +395,7 @@ public final class ChannelService {
 			v.views = after;
 			ch.totalViews += after - before;
 			// お金（1 再生 0.5 円）
-			long target = (long) Math.floor(after * VideoScoring.YEN_PER_VIEW);
+			long target = Math.round(v.finalYen * ViewGrowth.fraction(v.age));
 			if (target > v.paidYen) { ch.money += target - v.paidYen; v.paidYen = target; }
 			// 登録者
 			int subTarget = (int) Math.round(v.finalSubs * ViewGrowth.fraction(v.age));
@@ -415,6 +423,64 @@ public final class ChannelService {
 				sent++;
 			}
 		}
+	}
+
+	// ------------------------------------------------------------------ 開始・授与
+
+	/** /meiwaku start: チャンネルを初期化し、持ち物をカメラとSDカードだけにしてサバイバルで始める。 */
+	static void start(ServerPlayer p) {
+		MinecraftServer server = p.level().getServer();
+		ChannelData data = ChannelData.get(server);
+		data.reset(p.getUUID());
+		Channel ch = data.channel(p.getUUID());
+		ch.started = true;
+		ensureName(ch, p);
+		data.setDirty();
+		p.getInventory().clearContent();
+		give(p, "camera");
+		give(p, "sd_card");
+		p.setGameMode(GameType.SURVIVAL);
+		// 街のスタート地点があればそこへ。MapApi 未登録・スタート地点なしならその場で始める
+		dev.meiwaku.core.api.MapApi map = dev.meiwaku.core.api.MapApi.get();
+		if (map != null) {
+			map.startPoint(p.level()).ifPresent(v -> p.teleportTo(v.x, v.y, v.z));
+		}
+		playSound(p, ChannelRegistry.SND_FANFARE, 1.0F);
+		celebrate(p, "迷惑系YouTuber デビュー！", "まずはカメラで撮影しよう", ChannelPayloads.Celebrate.START);
+		update(p, "チャンネルを開設しました！", true);
+	}
+
+	private static void give(ServerPlayer p, String id) {
+		Identifier key = Meiwaku.id(id);
+		if (!BuiltInRegistries.ITEM.containsKey(key)) { Meiwaku.LOG.warn("channel: item {} is not registered yet", key); return; }
+		giveStack(p, new ItemStack(BuiltInRegistries.ITEM.getValue(key), 1));
+	}
+
+	private static void giveStack(ServerPlayer p, ItemStack stack) {
+		if (!p.getInventory().add(stack) || !stack.isEmpty()) p.drop(stack, false);
+	}
+
+	private static void checkAwards(ServerPlayer owner, Channel ch) {
+		boolean changed = false;
+		if ((ch.awards & Channel.AWARD_SILVER) == 0 && ch.subs >= ChannelBalance.SILVER_SUBS) {
+			ch.awards |= Channel.AWARD_SILVER;
+			giveStack(owner, new ItemStack(ChannelRegistry.SILVER_PLAY_BUTTON));
+			playSound(owner, ChannelRegistry.SND_FANFARE, 1.0F);
+			celebrate(owner, "祝 チャンネル登録者10万人突破！", "銀の再生ボタンを獲得！", ChannelPayloads.Celebrate.SILVER);
+			changed = true;
+		}
+		if ((ch.awards & Channel.AWARD_GOLD) == 0 && ch.subs >= ChannelBalance.GOLD_SUBS) {
+			ch.awards |= Channel.AWARD_GOLD;
+			giveStack(owner, new ItemStack(ChannelRegistry.GOLD_PLAY_BUTTON));
+			playSound(owner, ChannelRegistry.SND_FANFARE, 1.0F);
+			celebrate(owner, "祝 チャンネル登録者100万人突破！", "金の再生ボタンを獲得！", ChannelPayloads.Celebrate.GOLD);
+			changed = true;
+		}
+		if (changed) update(owner, "", true);
+	}
+
+	private static void celebrate(ServerPlayer p, String title, String sub, int kind) {
+		ServerPlayNetworking.send(p, new ChannelPayloads.Celebrate(title, sub, kind));
 	}
 
 	// ------------------------------------------------------------------ 通知・効果音

@@ -182,6 +182,25 @@ public final class PlaybackTimeline {
 		return out;
 	}
 
+	/**
+	 * 撮影者本人のゴースト（minecraft:player で name が ownerName）を、カメラが目の位置のすぐ近く（hideDist 未満）に
+	 * あるときだけ取り除く。一人称では頭の中が映るのを防ぎ、自撮り・ドローン撮影では残る。cam が null なら何もしない。
+	 */
+	public static List<GhostPose> hideOwnerNearCamera(List<GhostPose> poses, String ownerName, CameraPose cam, double hideDist) {
+		if (cam == null || ownerName == null || ownerName.isEmpty()) return poses;
+		List<GhostPose> out = new ArrayList<>(poses.size());
+		for (GhostPose g : poses) {
+			Recording.EntitySnap b = g.base();
+			if ("minecraft:player".equals(b.typeId()) && ownerName.equals(b.name())) {
+				double eye = g.y() + ((b.flags() & Recording.FLAG_SNEAK) != 0 ? 1.27 : 1.62);
+				double dx = cam.x() - g.x(), dy = cam.y() - eye, dz = cam.z() - g.z();
+				if (dx * dx + dy * dy + dz * dz < hideDist * hideDist) continue;
+			}
+			out.add(g);
+		}
+		return out;
+	}
+
 	/** 角度（度）を最短方向で補間。a から見て b が +180 を超えて離れていても回り込まない。 */
 	public static float lerpAngle(float a, float b, float f) {
 		float d = wrap(b - a);

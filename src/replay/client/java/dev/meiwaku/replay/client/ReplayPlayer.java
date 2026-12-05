@@ -245,7 +245,7 @@ public final class ReplayPlayer {
 		double t = s.timeline.time();
 		PlaybackTimeline.CameraPose cp = PlaybackTimeline.cameraAt(r, t);
 		if (cp != null) placeCamera(s, cp, false);
-		s.ghosts.update(mc.level, PlaybackTimeline.ghostsAt(r, t));
+		s.ghosts.update(mc.level, PlaybackTimeline.hideOwnerNearCamera(PlaybackTimeline.ghostsAt(r, t), r.ownerName, cp, 1.0));
 	}
 
 	private static void playSounds(ClientLevel lv, Session s, Recording r, int upTo) {

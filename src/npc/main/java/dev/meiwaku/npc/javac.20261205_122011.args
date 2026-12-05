@@ -1,0 +1,9 @@
+-proc:none
+-d
+/tmp/o3
+-sourcepath
+.
+CarEntity.java
+NpcBrain.java
+NpcEntity.java
+NpcWorld.java

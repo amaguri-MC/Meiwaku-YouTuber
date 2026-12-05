@@ -201,6 +201,8 @@ public class NpcEntity extends PathfinderMob implements MeiwakuNpc {
 
 	@Override
 	public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+		// 車は NPC を絶対にはねない（念のため、車が原因のダメージは全部無効）
+		if (source.getDirectEntity() instanceof CarEntity || source.getEntity() instanceof CarEntity) return false;
 		boolean hurt = super.hurtServer(level, source, amount);
 		if (hurt && !isDeadOrDying() && source.getEntity() instanceof Player p && !p.isSpectator()) {
 			// 叩かれたら ANGRY。店員・警備員は追いかけ、先生は説教
@@ -210,6 +212,52 @@ public class NpcEntity extends PathfinderMob implements MeiwakuNpc {
 			if (then != null) queue(then, 30, p);
 		}
 		return hurt;
+	}
+
+	/** 車に押されない・押し出されない。 */
+	@Override
+	public void push(Entity other) {
+		if (other instanceof CarEntity) return;
+		super.push(other);
+	}
+
+	// ---------------------------------------------------------------- 買収（警備員に食べ物を渡す）
+
+	@Override
+	protected net.minecraft.world.InteractionResult mobInteract(Player player, net.minecraft.world.InteractionHand hand) {
+		net.minecraft.world.item.ItemStack st = player.getItemInHand(hand);
+		if (role() == NpcRole.SECURITY && !player.isSpectator() && !st.isEmpty()
+			&& st.has(net.minecraft.core.component.DataComponents.FOOD)) {
+			if (level() instanceof ServerLevel sl) {
+				bribe(sl, player, st);
+				return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
+			}
+			return net.minecraft.world.InteractionResult.SUCCESS;
+		}
+		return super.mobInteract(player, hand);
+	}
+
+	/** meiwaku:karaage / nikuman は確定、ほかの食べ物は50%。受け取ったら60秒そのプレイヤーを見逃し、出禁も解除。 */
+	private void bribe(ServerLevel level, Player player, net.minecraft.world.item.ItemStack st) {
+		var key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem());
+		boolean favorite = key.getNamespace().equals(dev.meiwaku.core.Meiwaku.MODID)
+			&& (key.getPath().equals("karaage") || key.getPath().equals("nikuman"));
+		if (!favorite && getRandom().nextFloat() >= 0.5F) {
+			sayText('N', NpcLines.BRIBE_NO[getRandom().nextInt(NpcLines.BRIBE_NO.length)], 50);
+			voice(NpcSounds.ANGRY, null, 0.5F);
+			return;
+		}
+		if (!player.isCreative()) st.shrink(1);
+		NpcBribes.grant(level, player.getUUID());
+		NpcBans.clearAll(player.getUUID());
+		brain().onBribed(player);
+		for (NpcEntity o : level.getEntitiesOfClass(NpcEntity.class, getBoundingBox().inflate(48.0, 16.0, 48.0),
+			e -> e != this && e.role() == NpcRole.SECURITY)) {
+			o.brain().onBribed(player);
+		}
+		sayText('N', NpcLines.BRIBE_OK[getRandom().nextInt(NpcLines.BRIBE_OK.length)], 70);
+		voice(NpcSounds.EMBARRASSED, net.minecraft.sounds.SoundEvents.VILLAGER_YES, 0.9F);
+		level.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY() + 1.9, getZ(), 5, 0.3, 0.2, 0.3, 0.0);
 	}
 
 	// ---------------------------------------------------------------- ティック
@@ -229,6 +277,14 @@ public class NpcEntity extends PathfinderMob implements MeiwakuNpc {
 			return;
 		}
 		if (home == null) home = blockPosition();
+		if (isDeadOrDying()) { // 死体を残さない: 死亡演出のあとすぐ消える
+			if (++dyingTicks > 30 && level() instanceof ServerLevel sl) {
+				sl.sendParticles(ParticleTypes.POOF, getX(), getY() + 0.8, getZ(), 12, 0.3, 0.5, 0.3, 0.02);
+				discard();
+			}
+			return;
+		}
+		watchLying();
 		if (reactCooldown > 0) reactCooldown--;
 		if (speechTicks > 0 && --speechTicks == 0) entityData.set(DATA_SPEECH, "");
 		if (blushTicks > 0 && --blushTicks == 0) setFlag(F_BLUSH, false);
@@ -243,6 +299,46 @@ public class NpcEntity extends PathfinderMob implements MeiwakuNpc {
 			Player cause = queuedCause == null ? null : level().getPlayerByUUID(queuedCause);
 			reactInternal(r, cause, true);
 		}
+	}
+
+	private final dev.meiwaku.npc.logic.LyingWatch lyingWatch = new dev.meiwaku.npc.logic.LyingWatch();
+	private Vec3 lieAnchor;
+	private int dyingTicks;
+
+	/** 倒れた・挟まった NPC の見張り: 10秒で起き上がらせ、30秒動けなければ消して近くに補充。 */
+	private void watchLying() {
+		boolean lying = isFallen() || isInWall();
+		if (lieAnchor == null) lieAnchor = position();
+		boolean moved = position().distanceToSqr(lieAnchor) > 2.25;
+		var act = lyingWatch.tick(lying, moved);
+		if (moved || (!lying && lyingWatch.lyingTicks() == 0)) lieAnchor = position();
+		switch (act) {
+			case STAND_UP -> brain().recoverFromFall();
+			case VANISH -> vanishAndReplace();
+			default -> { }
+		}
+	}
+
+	/** 煙と一緒に消えて、home の近くに同じ役の NPC を1体補充する。 */
+	private void vanishAndReplace() {
+		if (!(level() instanceof ServerLevel sl)) return;
+		sl.sendParticles(ParticleTypes.POOF, getX(), getY() + 0.8, getZ(), 16, 0.3, 0.5, 0.3, 0.02);
+		BlockPos at = NpcWorld.findStandable(sl, home(), 3, 4);
+		if (at == null) at = NpcWorld.randomStandable(sl, home(), Math.max(4, homeRadius), rnd, 8);
+		NpcRole r = role();
+		int look = look();
+		int radius = homeRadius;
+		BlockPos h = home();
+		discard();
+		if (at == null) return;
+		NpcEntity n = NpcTypes.NPC.create(sl, net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+		if (n == null) return;
+		n.setRole(r);
+		n.setLook(look);
+		n.setHome(h, radius);
+		n.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, sl.getRandom().nextFloat() * 360.0F, 0.0F);
+		sl.addFreshEntity(n);
+		sl.sendParticles(ParticleTypes.POOF, n.getX(), n.getY() + 0.8, n.getZ(), 8, 0.3, 0.5, 0.3, 0.02);
 	}
 
 	@Override
@@ -316,12 +412,12 @@ public class NpcEntity extends PathfinderMob implements MeiwakuNpc {
 			}
 			case CHASE -> {
 				if (player == null) { reactInternal(Reaction.ANGRY, cause, true); return; }
-				if (!ReactionRules.canPursue(role(), player.getUUID())) { reactInternal(Reaction.ANGRY, null, true); return; } // 隠れ・変装中
+				if (!b.pursuable(player)) { reactInternal(Reaction.ANGRY, null, true); return; } // 隠れ・変装中
 				b.startChase(player);
 			}
 			case SCOLD -> {
 				if (player == null) { reactInternal(Reaction.ANGRY, cause, true); return; }
-				if (!ReactionRules.canPursue(role(), player.getUUID())) { reactInternal(Reaction.ANGRY, null, true); return; }
+				if (!b.pursuable(player)) { reactInternal(Reaction.ANGRY, null, true); return; }
 				b.startScold(player);
 			}
 			case CALL_SECURITY -> {
@@ -348,6 +444,7 @@ public class NpcEntity extends PathfinderMob implements MeiwakuNpc {
 	/** 無線で近くの警備員を呼ぶ。警備員がいなければ自分で追う。 */
 	private void callSecurity(ServerLevel level, Player cause) {
 		if (cause == null) return;
+		if (NpcSettings.security(level.getServer()) != NpcSettings.Security.NORMAL) return; // weak/off: 警備員は呼ばれても来ない
 		AABB box = getBoundingBox().inflate(64.0, 16.0, 64.0);
 		List<NpcEntity> guards = level.getEntitiesOfClass(NpcEntity.class, box,
 			e -> e != this && e.role() == NpcRole.SECURITY && !e.isDeadOrDying());

@@ -56,5 +56,17 @@ public final class ChannelPayloads {
 		public CustomPacketPayload.Type<? extends CustomPacketPayload> type() { return TYPE; }
 	}
 
+	/** S2C: 画面いっぱいの大テロップ（デビュー・再生ボタン授与）。紙吹雪つき。 */
+	public record Celebrate(String title, String sub, int kind) implements CustomPacketPayload {
+		public static final int START = 0, SILVER = 1, GOLD = 2;
+		public static final CustomPacketPayload.Type<Celebrate> TYPE = new CustomPacketPayload.Type<>(Meiwaku.id("channel_celebrate"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, Celebrate> CODEC = StreamCodec.of(
+			(buf, p) -> { buf.writeUtf(p.title, 120); buf.writeUtf(p.sub, 120); buf.writeVarInt(p.kind); },
+			buf -> new Celebrate(buf.readUtf(120), buf.readUtf(120), buf.readVarInt()));
+
+		@Override
+		public CustomPacketPayload.Type<? extends CustomPacketPayload> type() { return TYPE; }
+	}
+
 	private ChannelPayloads() {}
 }

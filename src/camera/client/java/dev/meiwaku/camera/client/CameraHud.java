@@ -3,6 +3,7 @@ package dev.meiwaku.camera.client;
 import dev.meiwaku.camera.TimeFmt;
 import dev.meiwaku.camera.drone.DroneMath;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -39,7 +40,7 @@ public final class CameraHud implements HudElement {
 		Font font = mc.font;
 		int w = g.guiWidth(), h = g.guiHeight();
 		boolean rec = RecState.recording();
-		boolean selfie = SelfieClient.isActive();
+		boolean selfie = mc.options.getCameraType() == CameraType.THIRD_PERSON_FRONT && !DroneClient.controlling();
 		long t = RecState.clientTicks();
 
 		frame(g, w, h);
@@ -68,8 +69,7 @@ public final class CameraHud implements HudElement {
 			y += 24;
 		}
 		if (!rec) {
-			String key = CameraClient.selfieKey.getTranslatedKeyMessage().getString();
-			String s = Component.translatable("meiwaku.camera.hud.guide", key).getString();
+			String s = Component.translatable("meiwaku.camera.hud.guide").getString();
 			int tw = (int) (font.width(s) * 1.0F);
 			thickText(g, font, s, cx - tw / 2, y, 1.0F, WHITE, BLUE);
 		}

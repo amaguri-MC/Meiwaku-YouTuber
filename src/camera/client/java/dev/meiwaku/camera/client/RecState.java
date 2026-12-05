@@ -5,7 +5,7 @@ import dev.meiwaku.camera.net.RecStatePayload;
 /** サーバーから受けた録画の状態。受信から先は自前の tick で進める（player.tickCount は死亡で戻るので使わない）。 */
 public final class RecState {
 	private static boolean recording;
-	private static int baseElapsed, baseRemaining, capacity = 3600;
+	private static int baseElapsed, baseRemaining, capacity = 600;
 	private static long receivedAt;
 	/** クライアント tick の通算（ポーズ中は進まない）。 */
 	private static long clientTicks;

@@ -117,6 +117,10 @@ final class NpcBrain {
 	// ------------------------------------------------------------------ 移動
 
 	private void startMove(BlockPos stand, double speed, Task after, int afterTicks, BlockPos focus, boolean work) {
+		if (npc.level() instanceof ServerLevel lv && NpcWorld.onLane(lv, stand)) { // 目的地が車道ならやめる
+			idle(30 + rnd.nextInt(40));
+			return;
+		}
 		Vec3 p = Vec3.atBottomCenterOf(stand);
 		if (!npc.getNavigation().moveTo(p.x, p.y, p.z, speed)) {
 			idle(30 + rnd.nextInt(40));
@@ -279,6 +283,7 @@ final class NpcBrain {
 			BlockPos back = NpcWorld.findStandable(level, home, 3, 4);
 			if (back != null) { startMove(back, 0.8, Task.STAND, 20, null, false); return; }
 		}
+		if (NpcWorld.onLane(level, npc.blockPosition())) { leaveLane(level, 6); return; } // 車道に立っていたら歩道へ
 		NpcWorld.Scan s = scan(level);
 		switch (role) {
 			case SHOPPER -> shopper(level, s);
@@ -534,15 +539,38 @@ final class NpcBrain {
 
 	// ------------------------------------------------------------------ 追跡（店員・警備員）
 
+	private NpcSettings.Security secMode() {
+		return npc.level() instanceof ServerLevel sl ? NpcSettings.security(sl.getServer()) : NpcSettings.Security.NORMAL;
+	}
+
+	/** 追ってよい相手か（隠れ・変装中でない、警備員なら買収されていない・設定が off でない）。 */
+	boolean pursuable(Player p) {
+		if (!ReactionRules.canPursue(npc.role(), p.getUUID())) return false;
+		if (npc.role() == NpcRole.SECURITY) {
+			if (secMode() == NpcSettings.Security.OFF) return false;
+			if (npc.level() instanceof ServerLevel sl && NpcBribes.isBribed(sl, p.getUUID())) return false;
+		}
+		return true;
+	}
+
+	/** 買収された: 追っていたら諦める。 */
+	void onBribed(Player p) {
+		if ((task == Task.CHASE || task == Task.SCOLD_GO || task == Task.SCOLD) && p.getUUID().equals(target)) {
+			npc.getNavigation().stop();
+			target = null;
+			idle(100);
+		}
+	}
+
 	void startChase(Player p) {
-		if (!ReactionRules.canPursue(npc.role(), p.getUUID())) return; // 隠れている・店員に変装中は追わない
+		if (!pursuable(p)) return; // 隠れている・店員に変装中は追わない
 		interruptAll();
 		long now = npc.level().getGameTime();
 		boolean fresh = now - lastChaseTick > 200; // 追い直しでは NPC_CHASE を連発しない
 		lastChaseTick = now;
 		target = p.getUUID();
 		task = Task.CHASE;
-		timer = 600; // 30 秒
+		timer = secMode() == NpcSettings.Security.WEAK ? 200 : 400; // 最大20秒（weak は10秒）
 		lostSight = 0;
 		closeTicks = 0;
 		npc.sayText('A', NpcLines.pick(npc.role(), Reaction.CHASE, rnd), 60);
@@ -551,12 +579,13 @@ final class NpcBrain {
 		npc.getNavigation().moveTo(p, chaseSpeed());
 	}
 
-	private double chaseSpeed() { return npc.role() == NpcRole.SECURITY ? 1.1 : 0.95; }
+	/** 26.2 の実速度は MOVEMENT_SPEED(0.5) x 倍率 の2乗に比例。歩き 0.7 ≒ 3b/s から、警備員 0.9 ≒ 5b/s（全力ダッシュ 5.6b/s より少し遅い）、店員 0.85 ≒ 4.4b/s。 */
+	private double chaseSpeed() { return npc.role() == NpcRole.SECURITY ? 0.9 : 0.85; }
 
 	private void tickChase(ServerLevel level) {
 		Player p = target == null ? null : level.getPlayerByUUID(target);
 		if (p == null || !p.isAlive() || p.isSpectator()) { idle(60); return; }
-		if (!ReactionRules.canPursue(npc.role(), p.getUUID())) { // 追跡中に隠れた・変装した → 見失う
+		if (!pursuable(p)) { // 追跡中に隠れた・変装した → 見失う
 			npc.getNavigation().stop();
 			npc.sayText('N', NpcLines.LOST_TARGET, 60);
 			idle(80);
@@ -588,7 +617,7 @@ final class NpcBrain {
 		}
 	}
 
-	/** 警備員が追いついた: 確保 → マップの出口へつまみ出し → そのマップは60秒出禁。 */
+	/** 警備員が追いついた: 確保 → マップの出口へつまみ出し → そのマップは30秒出禁。 */
 	private void escort(ServerLevel level, Player p) {
 		npc.getNavigation().stop();
 		npc.sayText('A', NpcLines.CAUGHT, 60);
@@ -600,7 +629,7 @@ final class NpcBrain {
 		if (p.isPassenger()) p.stopRiding(); // カートなどに乗っていたら降ろす
 		p.teleportTo(level, exit.x, exit.y, exit.z, Set.of(), p.getYRot(), p.getXRot(), true);
 		if (p instanceof ServerPlayer sp) {
-			sp.sendSystemMessage(Component.literal("警備員につまみ出された！ このエリアは60秒間出禁です"), true);
+			sp.sendSystemMessage(Component.literal("警備員につまみ出された！ このエリアは30秒間出禁です"), true);
 		}
 		npc.fireType(PrankType.SECURITY_CAUGHT, p, npc);
 		NpcReactions.broadcast(level, npc.position(), 14.0, Reaction.LAUGH, p, npc, 4);
@@ -639,6 +668,7 @@ final class NpcBrain {
 
 	/** 出禁中のプレイヤーを見つけたら追う（警備員）。 */
 	private void checkBans(ServerLevel level) {
+		if (secMode() == NpcSettings.Security.OFF) return;
 		String myKey = null;
 		for (ServerPlayer p : level.players()) {
 			if (p.isSpectator() || !p.isAlive()) continue;
@@ -646,7 +676,7 @@ final class NpcBrain {
 			if (d2 > 24 * 24) continue;
 			String key = NpcBans.areaKey(level, p.blockPosition());
 			if (!NpcBans.isBanned(level, p.getUUID(), key)) continue;
-			if (!ReactionRules.canPursue(npc.role(), p.getUUID())) continue; // 隠れている間は発見しない
+			if (!pursuable(p)) continue; // 隠れている間は発見しない
 			if (d2 > 10 * 10 && !npc.hasLineOfSight(p)) continue;
 			if (myKey == null) myKey = NpcBans.areaKey(level, npc.blockPosition());
 			if (!myKey.equals(key)) continue; // 同じマップの警備員だけ
@@ -659,7 +689,7 @@ final class NpcBrain {
 	// ------------------------------------------------------------------ 説教（先生・教頭）
 
 	void startScold(Player p) {
-		if (!ReactionRules.canPursue(npc.role(), p.getUUID())) return;
+		if (!pursuable(p)) return;
 		interruptAll();
 		target = p.getUUID();
 		task = Task.SCOLD_GO;
@@ -673,7 +703,7 @@ final class NpcBrain {
 	private void tickScold(ServerLevel level) {
 		Player p = target == null ? null : level.getPlayerByUUID(target);
 		if (p == null || !p.isAlive() || p.isSpectator()) { idle(60); return; }
-		if (!ReactionRules.canPursue(npc.role(), p.getUUID())) { // 説教中に隠れたら見失う
+		if (!pursuable(p)) { // 説教中に隠れたら見失う
 			npc.getNavigation().stop();
 			npc.sayText('N', NpcLines.LOST_TARGET, 60);
 			idle(80);
@@ -742,6 +772,49 @@ final class NpcBrain {
 			npc.getNavigation().stop();
 			idle(50 + rnd.nextInt(40));
 		}
+	}
+
+
+	// ------------------------------------------------------------------ 車道・転倒からの復帰
+
+	/** 近くの車道の外（歩道側）の立てる場所へ移る。見つからなければ false。 */
+	private boolean leaveLane(ServerLevel level, int maxDist) {
+		BlockPos me = npc.blockPosition();
+		for (int dist = 4; dist <= maxDist + 4; dist += 2) {
+			int off = rnd.nextInt(12);
+			for (int k = 0; k < 12; k++) {
+				double ang = (k + off) * Math.PI / 6.0;
+				BlockPos p = NpcWorld.findStandable(level, me.offset((int) Math.round(Math.cos(ang) * dist), 0, (int) Math.round(Math.sin(ang) * dist)), 2, 3);
+				if (p == null || NpcWorld.onLane(level, p)) continue;
+				if (!npc.getNavigation().moveTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 1.0)) continue;
+				task = Task.MOVE;
+				dest = Vec3.atBottomCenterOf(p);
+				moveLimit = 20 * 20;
+				stuckChecks = 0;
+				lastCheckPos = npc.position();
+				afterTask = Task.STAND;
+				afterTicks = 40;
+				focus = null;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** 車が前で待っている: 道路の外へ避ける（追跡・説教・転倒中は除く）。 */
+	void stepOffRoad(CarEntity car) {
+		if (task == Task.CHASE || task == Task.SCOLD_GO || task == Task.SCOLD || task == Task.DOWN) return;
+		if (!(npc.level() instanceof ServerLevel level)) return;
+		if (task == Task.SIT) standUp(level);
+		npc.sayText('N', "あ、すみません", 40);
+		leaveLane(level, 8);
+	}
+
+	/** 倒れたまま10秒続いた: 起き上がらせる。 */
+	void recoverFromFall() {
+		npc.setFlag(NpcEntity.F_FALLEN, false);
+		npc.getNavigation().stop();
+		idle(25);
 	}
 
 	void startFall() {

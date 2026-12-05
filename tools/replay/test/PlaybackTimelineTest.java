@@ -42,6 +42,7 @@ public class PlaybackTimelineTest {
 		voice();
 		selfie();
 		lanes();
+		hideOwner();
 		System.out.println(failed == 0 ? "ALL OK" : failed + " FAILED");
 		if (failed != 0) System.exit(1);
 	}
@@ -223,6 +224,19 @@ public class PlaybackTimelineTest {
 		check(PlaybackTimeline.formatTime(0).equals("0:00"), "time 0:00");
 		check(PlaybackTimeline.formatTime(20 * 75 + 5).equals("1:15"), "time 1:15");
 		check(PlaybackTimeline.formatTime(-4).equals("0:00"), "time negative");
+	}
+
+	static void hideOwner() {
+		List<PlaybackTimeline.GhostPose> l = new ArrayList<>();
+		Recording.EntitySnap me = snap(1, 0, 64, 0, 0f);
+		me = new Recording.EntitySnap(1, "minecraft:player", "me", "", 0, 64, 0, 0f, 0f, 0f, 0f, 0, "", -1);
+		l.add(new PlaybackTimeline.GhostPose(1, me, 0, 64, 0, 0, 0, 0, 0));
+		l.add(new PlaybackTimeline.GhostPose(2, snap(2, 0, 64, 0, 0f), 0, 64, 0, 0, 0, 0, 0));
+		PlaybackTimeline.CameraPose first = new PlaybackTimeline.CameraPose(0.2, 65.6, 0, 0, 0, false, 70);
+		check(PlaybackTimeline.hideOwnerNearCamera(l, "me", first, 1.0).size() == 1, "owner hidden in first person");
+		PlaybackTimeline.CameraPose selfie = new PlaybackTimeline.CameraPose(0, 65.6, 2, 180, 0, true, 70);
+		check(PlaybackTimeline.hideOwnerNearCamera(l, "me", selfie, 1.0).size() == 2, "owner kept in selfie/drone");
+		check(PlaybackTimeline.hideOwnerNearCamera(l, "me", null, 1.0).size() == 2, "no camera keeps all");
 	}
 
 	static void lanes() {

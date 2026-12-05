@@ -9,11 +9,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
 /**
- * 出禁。警備員に捕まったプレイヤーは、そのマップに60秒入れない（警備員が見つけ次第追う）。
+ * 出禁。警備員に捕まったプレイヤーは、そのマップに30秒入れない（警備員が見つけ次第追う）。
  * サーバースレッド専用。期限は level.getGameTime() で持つ（保存しない）。
  */
 public final class NpcBans {
-	public static final int BAN_TICKS = 60 * 20;
+	public static final int BAN_TICKS = 30 * 20;
 	private static final Map<String, Long> BANS = new HashMap<>();
 
 	/** マップの識別子。MapApi があればマップ名、無ければ 128 ブロック格子の区画名。 */
@@ -36,6 +36,12 @@ public final class NpcBans {
 		if (until == null) return false;
 		if (level.getGameTime() >= until) { BANS.remove(k); return false; }
 		return true;
+	}
+
+	/** そのプレイヤーの出禁を全部解除（買収）。 */
+	public static void clearAll(UUID player) {
+		String prefix = player + "@";
+		BANS.keySet().removeIf(k -> k.startsWith(prefix));
 	}
 
 	/** 出禁の残り tick（無ければ 0）。 */

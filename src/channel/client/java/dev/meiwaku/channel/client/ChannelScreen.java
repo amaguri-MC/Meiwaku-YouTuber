@@ -231,8 +231,26 @@ final class ChannelScreen extends Screen {
 		Ui.outlinedScaled(g, f, title, 8, 6, Ui.YELLOW, 0xFF5A0F0C, 1.25F);
 		String sub = pc ? "アップロードPC" : "スマホ";
 		int sw = f.width(sub);
+		// 再生ボタンの獲得状況（銀=10万人・金=100万人）
+		int chipX = 8 + Ui.width(f, title, 1.25F) + 10;
+		int chipRoom = W - 52 - 10 - sw - 8 - chipX;
+		if (chipRoom >= 110) {
+			int cwid = (chipRoom - 4) / 2;
+			awardChip(g, f, chipX, 5, cwid, "銀", 100_000L, 1, 0xFFB8C4D8);
+			awardChip(g, f, chipX + cwid + 4, 5, cwid, "金", 1_000_000L, 2, Ui.YELLOW);
+		}
 		button(g, f, mx, my, W - 52 - 4, 4, 52, 16, "とじる", Ui.BLUE, true, e -> onCloseClick());
 		Ui.outlined(g, f, sub, W - 52 - 10 - sw, 8, Ui.WHITE, 0xFF5A0F0C);
+	}
+
+	/** 銀・金の再生ボタン。獲得済みなら色つき、まだなら暗くして「あと◯人」。 */
+	private void awardChip(GuiGraphicsExtractor g, Font f, int x, int y, int w, String name, long need, int bit, int color) {
+		boolean got = (snap.awards() & bit) != 0;
+		int c = got ? color : 0xFF3A2A66;
+		g.fill(x, y, x + w, y + 14, got ? Ui.WHITE : 0xFF8E1B18);
+		g.fill(x + 1, y + 1, x + w - 1, y + 13, c);
+		String t = got ? name + " 獲得済み" : name + " あと" + ViewGrowth.comma(Math.max(0, need - snap.subs())) + "人";
+		Ui.outlined(g, f, Ui.ellipsize(f, t, w - 6), x + 3, y + 3, got ? Ui.BLACK : Ui.WHITE, got ? Ui.shade(c, 1.2F) : 0xFF14102A);
 	}
 
 	private void onCloseClick() { Minecraft.getInstance().gui.setScreen(null); }
@@ -427,7 +445,7 @@ final class ChannelScreen extends Screen {
 		Ui.outlinedCentered(g, f, "炎上しすぎました…", x + w / 2, y + 30, Ui.WHITE, Ui.BLACK, 1.0F);
 		int s = snap.banSeconds();
 		Ui.outlinedCentered(g, f, "解除まで " + (s / 60) + ":" + String.format("%02d", s % 60), x + w / 2, y + 44, Ui.YELLOW, Ui.BLACK, 1.0F);
-		if (h > 64) Ui.outlinedCentered(g, f, "ゲーム内の1日、反省しよう", x + w / 2, y + 58, Ui.GREY, Ui.BLACK, 1.0F);
+		if (h > 64) Ui.outlinedCentered(g, f, "3分間、反省しよう", x + w / 2, y + 58, Ui.GREY, Ui.BLACK, 1.0F);
 	}
 
 	// ------------------------------------------------------------------ チャンネル

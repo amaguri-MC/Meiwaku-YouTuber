@@ -312,7 +312,13 @@ final class MapBuilder {
 					pt = p.xf.point(p.data.anchorX + 0.5, p.data.anchorZ + 0.5);
 					ey = p.xf.y(p.data.anchorY);
 				}
-				store.put(new MapStore.Entry(p.data.name.startsWith("road") ? "road" : p.data.name, dim, p.minX, p.minY, p.minZ, p.maxX, p.maxY, p.maxZ, pt[0], ey, pt[1]));
+				double sx = MapStore.Entry.NO_SPAWN, sy = MapStore.Entry.NO_SPAWN, sz = MapStore.Entry.NO_SPAWN;
+				if (!p.data.markers("spawn").isEmpty()) {
+					MapData.Marker sp = p.data.markers("spawn").get(0);
+					double[] spt = p.xf.point(sp.v()[0] + 0.5, sp.v()[2] + 0.5);
+					sx = spt[0]; sy = p.xf.y(sp.v()[1]); sz = spt[1];
+				}
+				store.put(new MapStore.Entry(p.data.name.startsWith("road") ? "road" : p.data.name, dim, p.minX, p.minY, p.minZ, p.maxX, p.maxY, p.maxZ, pt[0], ey, pt[1], sx, sy, sz));
 			}
 			unforceChunks();
 			ServerPlayer pl = server.getPlayerList().getPlayer(playerId);

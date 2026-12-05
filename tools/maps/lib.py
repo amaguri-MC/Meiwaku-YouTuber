@@ -29,6 +29,8 @@ def _fb(name, pr):
         return 'minecraft:iron_block'
     if name == 'cola_bottle':
         return 'minecraft:red_candle'
+    if name == 'upload_pc':
+        return 'minecraft:lectern[facing=%s]' % f
     if name == 'movie_seat':
         return 'minecraft:crimson_stairs[facing=%s,half=bottom]' % OPP[f]
     if name == 'auto_door': return 'minecraft:light_gray_stained_glass'

@@ -20,8 +20,12 @@ public final class Channel {
 		Codec.DOUBLE.optionalFieldOf("flame", 0.0).forGetter(c -> c.flame),
 		Codec.LONG.optionalFieldOf("ban_until", 0L).forGetter(c -> c.banUntil),
 		Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("type_uses", Map.of()).forGetter(c -> c.typeUses),
-		Video.CODEC.listOf().optionalFieldOf("videos", List.of()).forGetter(c -> c.videos)
+		Video.CODEC.listOf().optionalFieldOf("videos", List.of()).forGetter(c -> c.videos),
+		// 旧データ（start 導入前）のチャンネルは開始済みとして読む
+		Codec.BOOL.optionalFieldOf("started", true).forGetter(c -> c.started),
+		Codec.INT.optionalFieldOf("awards", 0).forGetter(c -> c.awards)
 	).apply(i, Channel::new));
+	public static final int AWARD_SILVER = 1, AWARD_GOLD = 2;
 
 	public String name;
 	public long subs;
@@ -35,12 +39,19 @@ public final class Channel {
 	public final Map<String, Integer> typeUses;
 	/** 古い順。 */
 	public final List<Video> videos;
+	/** /meiwaku start 済みか（新規チャンネルは false）。 */
+	public boolean started;
+	/** 授与済みの再生ボタン（AWARD_* のビット）。 */
+	public int awards;
 
 	public Channel() {
-		this("", 0, 0, 0, 0, 0, Map.of(), List.of());
+		this("", 0, 0, 0, 0, 0, Map.of(), List.of(), false, 0);
 	}
 
-	public Channel(String name, long subs, long money, long totalViews, double flame, long banUntil, Map<String, Integer> typeUses, List<Video> videos) {
+	public Channel(String name, long subs, long money, long totalViews, double flame, long banUntil, Map<String, Integer> typeUses, List<Video> videos,
+			boolean started, int awards) {
+		this.started = started;
+		this.awards = awards;
 		this.name = name;
 		this.subs = subs;
 		this.money = money;

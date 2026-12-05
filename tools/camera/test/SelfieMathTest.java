@@ -12,27 +12,23 @@ public class SelfieMathTest {
 	static boolean near(double a, double b) { return Math.abs(a - b) < 1.0E-6; }
 
 	public static void main(String[] args) {
-		// yaw=0 は +Z を向く。自撮りカメラは本人の +Z 側 1.4 に立ち、-Z（yaw=180）を向く
-		SelfieMath.Pose p = SelfieMath.selfie(10, 65, 20, 0, SelfieMath.DISTANCE);
-		check(near(p.x(), 10) && near(p.y(), 65) && near(p.z(), 21.4), "yaw0 position " + p);
-		check(near(Math.abs(p.yaw()), 180) && near(p.pitch(), 0), "yaw0 facing " + p);
-		// yaw=90 は -X を向く
-		p = SelfieMath.selfie(0, 0, 0, 90, 1.4);
-		check(near(p.x(), -1.4) && near(p.z(), 0, 1.0E-9), "yaw90 position " + p);
-		check(near(p.yaw(), -90), "yaw90 facing " + p);
-		// カメラは本人の目の方を向く: カメラの視線方向の先に目がある
-		for (float yaw = -170; yaw <= 170; yaw += 34) {
-			SelfieMath.Pose q = SelfieMath.selfie(3, 70, -4, yaw, 1.4);
-			double[] f = SelfieMath.lookDir(q.yaw(), q.pitch());
-			check(near(q.x() + f[0] * 1.4, 3) && near(q.z() + f[2] * 1.4, -4) && near(q.y(), 70), "faces eye yaw=" + yaw);
-			check(SelfieMath.inView(q.x(), q.y(), q.z(), q.yaw(), q.pitch(), SelfieMath.FOV, 3, 70, -4), "eye in view yaw=" + yaw);
-		}
-		// 壁: 当たらなければ 1.4、近い壁は縮む、極端に近くても最小距離
-		check(near(SelfieMath.clipDistance(Double.NaN), 1.4), "no hit NaN");
-		check(near(SelfieMath.clipDistance(-1), 1.4), "no hit negative");
-		check(near(SelfieMath.clipDistance(5), 1.4), "far wall");
-		check(near(SelfieMath.clipDistance(1.0), 0.75), "near wall");
-		check(near(SelfieMath.clipDistance(0.1), SelfieMath.MIN_DISTANCE), "very near wall");
+		// 視線方向: yaw=0 は +Z、yaw=90 は -X、pitch=-90 は真上
+		double[] f = SelfieMath.lookDir(0, 0);
+		check(near(f[0], 0) && near(f[1], 0) && near(f[2], 1), "look +Z");
+		f = SelfieMath.lookDir(90, 0);
+		check(near(f[0], -1) && near(f[2], 0, 1.0E-9), "look -X");
+		f = SelfieMath.lookDir(0, -90);
+		check(near(f[1], 1), "look up");
+		// クライアントから届いたカメラ位置の検証（8ブロック以内・有限値のみ）
+		check(SelfieMath.trustView(0, 64, 0, 0, 64, 3), "view near");
+		check(SelfieMath.trustView(0, 64, 0, 5, 66, 5), "view 7.3");
+		check(!SelfieMath.trustView(0, 64, 0, 10, 64, 0), "view far");
+		check(!SelfieMath.trustView(0, 64, 0, Double.NaN, 64, 0), "view NaN");
+		check(!SelfieMath.trustView(0, 64, 0, 0, Double.POSITIVE_INFINITY, 0), "view inf");
+		// FOV
+		check(near(SelfieMath.clampFov(70), 70), "fov ok");
+		check(near(SelfieMath.clampFov(500), 130) && near(SelfieMath.clampFov(1), 20), "fov clamp");
+		check(near(SelfieMath.clampFov(Float.NaN), SelfieMath.FOV), "fov nan");
 		// 視野の円錐
 		check(SelfieMath.inView(0, 0, 0, 0, 0, 70, 0, 0, 10), "straight ahead");
 		check(!SelfieMath.inView(0, 0, 0, 0, 0, 70, 0, 0, -10), "behind");

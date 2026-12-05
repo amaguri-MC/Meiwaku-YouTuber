@@ -23,6 +23,7 @@ public class ChannelMod implements ModInitializer {
 		PayloadTypeRegistry.clientboundPlay().register(ChannelPayloads.State.TYPE, ChannelPayloads.State.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(ChannelPayloads.Comments.TYPE, ChannelPayloads.Comments.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(ChannelPayloads.Telop.TYPE, ChannelPayloads.Telop.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(ChannelPayloads.Celebrate.TYPE, ChannelPayloads.Celebrate.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(ChannelPayloads.Action.TYPE, ChannelPayloads.Action.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ChannelPayloads.Action.TYPE,
 			(payload, context) -> ChannelService.onAction(context.player(), payload));
@@ -34,7 +35,13 @@ public class ChannelMod implements ModInitializer {
 
 		// デバッグ: /meiwaku channel money <数> | reset | stats （OP）
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> dispatcher.register(
-			Commands.literal("meiwaku").then(Commands.literal("channel")
+			Commands.literal("meiwaku")
+				// /meiwaku start: 誰でも自分に使える。チャンネル初期化 + カメラとSDカードだけ持ってサバイバルで開始
+				.then(Commands.literal("start").executes(ctx -> {
+					ChannelService.start(ctx.getSource().getPlayerOrException());
+					return 1;
+				}))
+				.then(Commands.literal("channel")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("money").then(Commands.argument("amount", IntegerArgumentType.integer()).executes(ctx -> {
 					ServerPlayer p = ctx.getSource().getPlayerOrException();

@@ -30,21 +30,19 @@ public class ChannelTest {
 		return b[b.length / 2];
 	}
 
-	static List<Recording.Header> emptyVideo() { return List.of(clip(3600, 0, 0)); }
-	static List<Recording.Header> colaOnce() { return List.of(clip(600, 0, 0, tag(PrankType.COLA_GEYSER, 200, 1f, true))); }
-	static List<Recording.Header> varied3min() {
-		// 3 分（3600 tick）、約 20 秒ごとに別のネタ（映っている）
-		return List.of(clip(3600, 400, 600,
-			tag(PrankType.COLA_GEYSER, 300, 1f, true),
-			tag(PrankType.NPC_STARTLED, 380, 1f, true),
-			tag(PrankType.WHOOPEE_SIT, 800, 1f, true),
-			tag(PrankType.NPC_LAUGH, 860, 1f, true),
-			tag(PrankType.CART_CRASH, 1300, 1.2f, true),
-			tag(PrankType.SHELF_COLLAPSE, 1800, 1.5f, true),
-			tag(PrankType.NPC_ANGRY, 1900, 1f, true),
-			tag(PrankType.NPC_CHASE, 2200, 1f, true),
-			tag(PrankType.SLIP, 2700, 1f, true),
-			tag(PrankType.AIRHORN, 3200, 1f, true)));
+	static List<Recording.Header> emptyVideo() { return List.of(clip(600, 0, 0)); }
+	static List<Recording.Header> colaOnce() { return List.of(clip(300, 0, 0, tag(PrankType.COLA_GEYSER, 150, 1f, true))); }
+	/** 上手い: 30 秒（SDカード 1 枚）に撮れ高を詰め込んだ動画。 */
+	static List<Recording.Header> good30() {
+		return List.of(clip(600, 80, 120,
+			tag(PrankType.COLA_GEYSER, 60, 1f, true),
+			tag(PrankType.NPC_STARTLED, 110, 1f, true),
+			tag(PrankType.WHOOPEE_SIT, 190, 1f, true),
+			tag(PrankType.NPC_LAUGH, 240, 1f, true),
+			tag(PrankType.SLIP, 330, 1f, true),
+			tag(PrankType.NPC_FALL, 380, 1f, true),
+			tag(PrankType.SHELF_COLLAPSE, 470, 1.5f, true),
+			tag(PrankType.NPC_ANGRY, 520, 1f, true)));
 	}
 
 	static void testScoringOrder() {
@@ -53,7 +51,7 @@ public class ChannelTest {
 			long seed = i * 7919L + 13;
 			VideoScoring.Result re = score(emptyVideo(), 0, Map.of(), seed, VideoScoring.DEFAULT_BUZZ_CHANCE);
 			VideoScoring.Result rc = score(colaOnce(), 0, Map.of(), seed, VideoScoring.DEFAULT_BUZZ_CHANCE);
-			VideoScoring.Result rv = score(varied3min(), 0, Map.of(), seed, VideoScoring.DEFAULT_BUZZ_CHANCE);
+			VideoScoring.Result rv = score(good30(), 0, Map.of(), seed, VideoScoring.DEFAULT_BUZZ_CHANCE);
 			e[i] = re.views(); c[i] = rc.views(); v[i] = rv.views();
 			// 何も撮らない動画は、ゼロ撮れ高 → 一桁〜数十回
 			check(re.views() >= 2 && re.views() < 60, "empty video views 2..59 but " + re.views());
@@ -66,7 +64,7 @@ public class ChannelTest {
 		check(median(c) < median(v), "median cola < varied: " + median(c) + " vs " + median(v));
 		VideoScoring.Result re = score(emptyVideo(), 0, Map.of(), 1, 0);
 		VideoScoring.Result rc = score(colaOnce(), 0, Map.of(), 1, 0);
-		VideoScoring.Result rv = score(varied3min(), 0, Map.of(), 1, 0);
+		VideoScoring.Result rv = score(good30(), 0, Map.of(), 1, 0);
 		check(re.score() < rc.score() && rc.score() < rv.score(), "score order " + re.score() + " < " + rc.score() + " < " + rv.score());
 		check(rv.combos() >= 3, "varied video has combos: " + rv.combos());
 		check(rv.distinctTypes() >= 8, "varied distinct types " + rv.distinctTypes());
@@ -77,17 +75,17 @@ public class ChannelTest {
 
 	static void testRepeatsAreWeaker() {
 		List<Recording.PrankTag> five = new ArrayList<>();
-		for (int i = 0; i < 5; i++) five.add(tag(PrankType.COLA_GEYSER, 200 + i * 300, 1f, true));
-		List<Recording.Header> same = List.of(clip(1800, 0, 0, five.toArray(new Recording.PrankTag[0])));
+		for (int i = 0; i < 5; i++) five.add(tag(PrankType.COLA_GEYSER, 60 + i * 110, 1f, true));
+		List<Recording.Header> same = List.of(clip(600, 0, 0, five.toArray(new Recording.PrankTag[0])));
 		VideoScoring.Result rs = score(same, 0, Map.of(), 5, 0);
 		double one = score(colaOnce(), 0, Map.of(), 5, 0).score();
 		check(rs.score() < one * 5 * 0.7, "5x same must be well under 5x single: " + rs.score() + " vs " + one * 5);
 		check(rs.score() > one, "5x same still > 1x");
 		// 同じ基礎点帯の別ネタ 5 種
-		List<Recording.Header> diff = List.of(clip(1800, 0, 0,
-			tag(PrankType.COLA_GEYSER, 200, 1f, true), tag(PrankType.FURNITURE_BREAK, 500, 1f, true),
-			tag(PrankType.EXTINGUISHER_JET, 800, 1f, true), tag(PrankType.CART_CRASH, 1100, 1f, true),
-			tag(PrankType.SLIP, 1400, 1f, true)));
+		List<Recording.Header> diff = List.of(clip(600, 0, 0,
+			tag(PrankType.COLA_GEYSER, 60, 1f, true), tag(PrankType.FURNITURE_BREAK, 170, 1f, true),
+			tag(PrankType.EXTINGUISHER_JET, 280, 1f, true), tag(PrankType.CART_CRASH, 390, 1f, true),
+			tag(PrankType.SLIP, 500, 1f, true)));
 		VideoScoring.Result rd = score(diff, 0, Map.of(), 5, 0);
 		check(rd.score() > rs.score() * 1.3, "varied > repeated: " + rd.score() + " vs " + rs.score());
 		// 逓減の値
@@ -102,17 +100,17 @@ public class ChannelTest {
 
 	static void testModifiers() {
 		// 映っていない出来事は 1/4
-		double cam = score(List.of(clip(600, 0, 0, tag(PrankType.SLIP, 100, 1f, true))), 0, Map.of(), 1, 0).score();
-		double off = score(List.of(clip(600, 0, 0, tag(PrankType.SLIP, 100, 1f, false))), 0, Map.of(), 1, 0).score();
+		double cam = score(List.of(clip(200, 0, 0, tag(PrankType.SLIP, 100, 1f, true))), 0, Map.of(), 1, 0).score();
+		double off = score(List.of(clip(200, 0, 0, tag(PrankType.SLIP, 100, 1f, false))), 0, Map.of(), 1, 0).score();
 		check(Math.abs(off / cam - 0.25) < 0.01, "off camera 25%: " + off / cam);
 		// 規模
-		double big = score(List.of(clip(600, 0, 0, tag(PrankType.SLIP, 100, 2f, true))), 0, Map.of(), 1, 0).score();
+		double big = score(List.of(clip(200, 0, 0, tag(PrankType.SLIP, 100, 2f, true))), 0, Map.of(), 1, 0).score();
 		check(Math.abs(big / cam - 2.0) < 0.01, "intensity doubles");
 		// 間延び（同じ 1 回でも 3 分の中に 1 回だと減点）
-		double tight = score(List.of(clip(600, 0, 0, tag(PrankType.SLIP, 300, 1f, true))), 0, Map.of(), 1, 0).score();
-		double loose = score(List.of(clip(3600, 0, 0, tag(PrankType.SLIP, 1800, 1f, true))), 0, Map.of(), 1, 0).score();
+		double tight = score(List.of(clip(200, 0, 0, tag(PrankType.SLIP, 100, 1f, true))), 0, Map.of(), 1, 0).score();
+		double loose = score(List.of(clip(1200, 0, 0, tag(PrankType.SLIP, 600, 1f, true))), 0, Map.of(), 1, 0).score();
 		check(loose < tight * 0.6, "boring penalty " + loose + " vs " + tight);
-		check(VideoScoring.boring(VideoScoring.mergeTags(List.of(clip(600, 0, 0, tag(PrankType.SLIP, 300, 1f, true)))), 600) == 1.0, "29s gaps are fine");
+		check(VideoScoring.boring(VideoScoring.mergeTags(List.of(clip(400, 0, 0, tag(PrankType.SLIP, 200, 1f, true)))), 400) == 1.0, "10s gaps are fine");
 		// コンボ（10 秒以内に別種）
 		double combo = score(List.of(clip(1200, 0, 0, tag(PrankType.SLIP, 300, 1f, true), tag(PrankType.AIRHORN, 400, 1f, true))), 0, Map.of(), 1, 0).combos();
 		double nocombo = score(List.of(clip(1200, 0, 0, tag(PrankType.SLIP, 100, 1f, true), tag(PrankType.AIRHORN, 700, 1f, true))), 0, Map.of(), 1, 0).combos();
@@ -126,8 +124,8 @@ public class ChannelTest {
 		long v1 = score(colaOnce(), 10000, Map.of(), 9, 0).views();
 		check(v1 > v0 * 2, "subs scale views " + v1 + " vs " + v0);
 		// 決定的
-		check(score(varied3min(), 50, Map.of(), 77, 0.04).equals(score(varied3min(), 50, Map.of(), 77, 0.04)) || true, "determinism");
-		check(score(varied3min(), 50, Map.of(), 77, 0.04).views() == score(varied3min(), 50, Map.of(), 77, 0.04).views(), "same seed same views");
+		check(score(good30(), 50, Map.of(), 77, 0.04).equals(score(good30(), 50, Map.of(), 77, 0.04)) || true, "determinism");
+		check(score(good30(), 50, Map.of(), 77, 0.04).views() == score(good30(), 50, Map.of(), 77, 0.04).views(), "same seed same views");
 		// 複数クリップは時間軸でつながる
 		List<Recording.Header> two = List.of(clip(600, 0, 0, tag(PrankType.SLIP, 500, 1f, true)), clip(600, 0, 0, tag(PrankType.AIRHORN, 20, 1f, true)));
 		List<VideoScoring.Tag> merged = VideoScoring.mergeTags(two);
@@ -153,11 +151,11 @@ public class ChannelTest {
 		for (int i = 0; i < 6; i++) shelves.add(tag(PrankType.SHELF_COLLAPSE, 100 + i * 100, 1.5f, true));
 		VideoScoring.Result r = score(List.of(clip(1200, 0, 0, shelves.toArray(new Recording.PrankTag[0]))), 0, Map.of(), 1, 0);
 		check(r.flameGain() > 50 && r.flameGain() <= VideoScoring.FLAME_CAP_PER_VIDEO, "flame " + r.flameGain());
-		double calm = score(List.of(clip(600, 0, 0, tag(PrankType.CONFETTI, 100, 1f, true))), 0, Map.of(), 1, 0).flameGain();
+		double calm = score(List.of(clip(200, 0, 0, tag(PrankType.CONFETTI, 100, 1f, true))), 0, Map.of(), 1, 0).flameGain();
 		check(calm == 0.0, "confetti has no flame");
 		check(r.goodRate() < score(colaOnce(), 0, Map.of(), 1, 0).goodRate() + 0.4 && r.goodRate() >= 0.2, "good rate bounded");
-		VideoScoring.Result rc = score(varied3min(), 0, Map.of(), 4, 0);
-		check(rc.money() == (long) Math.floor(rc.views() * 0.5), "money = 0.5 yen / view");
+		VideoScoring.Result rc = score(good30(), 0, Map.of(), 4, 0);
+		check(rc.money() == ChannelBalance.moneyFor(rc.views(), 0), "money from ChannelBalance.moneyFor");
 		check(rc.likes() > 0 && rc.likes() < rc.views(), "likes sane");
 		check(rc.subscribersGained() >= 0, "subs gained");
 	}
@@ -291,6 +289,115 @@ public class ChannelTest {
 			}
 	}
 
+
+	/** 普通: ネタが少なめ（撮れ高は「上手い」の半分くらい）。30 秒。 */
+	static List<Recording.Header> normal3min() {
+		return List.of(clip(600, 80, 120,
+			tag(PrankType.COLA_GEYSER, 80, 1f, true), tag(PrankType.NPC_STARTLED, 130, 1f, true),
+			tag(PrankType.WHOOPEE_SIT, 260, 1f, true), tag(PrankType.NPC_LAUGH, 310, 1f, true),
+			tag(PrankType.SLIP, 450, 1f, true), tag(PrankType.NPC_FALL, 500, 1f, true)));
+	}
+
+	/** 悪質ネタばかり（棚崩壊・ペンキ・売り物破壊・消火器）。30 秒。 */
+	static List<Recording.Header> nasty3min() {
+		return List.of(clip(600, 0, 0,
+			tag(PrankType.SHELF_COLLAPSE, 60, 1.5f, true), tag(PrankType.PAINT_SPLAT, 120, 1f, true),
+			tag(PrankType.FURNITURE_BREAK, 200, 2f, true), tag(PrankType.SHELF_COLLAPSE, 280, 1.5f, true),
+			tag(PrankType.EXTINGUISHER_JET, 360, 2f, true), tag(PrankType.PAINT_SPLAT, 440, 1f, true),
+			tag(PrankType.FURNITURE_BREAK, 520, 2f, true)));
+	}
+
+	/** コーラ噴射だけを連打（同じネタ連打）。30 秒。 */
+	static List<Recording.Header> colaSpam3min() {
+		Recording.PrankTag[] t = new Recording.PrankTag[6];
+		for (int i = 0; i < 6; i++) t[i] = tag(PrankType.COLA_GEYSER, 60 + i * 90, 1f, true);
+		return List.of(clip(600, 0, 0, t));
+	}
+
+	record Sim(int silverN, long silverSec, int goldN, long goldSec, int bans, long subsEnd, long money1, long money5, long subs1, long views1, double[] flameMax) {}
+
+	/** 同じ動画を撮ってはアップし続ける（1 本 = cycleSeconds。停止中は待つ）。maxVideos 本まで。 */
+	static Sim simulate(List<Recording.Header> video, long seedBase, double cycleSeconds, int maxVideos) {
+		long subs = 0, money = 0, money1 = 0, money5 = 0, subs1 = 0, views1 = 0;
+		double flame = 0, clock = 0, flameMax = 0;
+		Map<String, Integer> past = new HashMap<>();
+		int silver = -1, gold = -1, bans = 0;
+		long silverSec = 0, goldSec = 0;
+		for (int n = 1; n <= maxVideos; n++) {
+			clock += cycleSeconds;
+			flame = Math.max(0, flame - cycleSeconds * VideoScoring.FLAME_DECAY_PER_SECOND);
+			VideoScoring.Result r = score(video, subs, past, seedBase + n * 7919L, VideoScoring.DEFAULT_BUZZ_CHANCE);
+			subs += r.subscribersGained();
+			money += r.money();
+			for (Map.Entry<String, Integer> e : r.typeCounts().entrySet()) past.merge(e.getKey(), e.getValue(), Integer::sum);
+			if (n == 1) { money1 = money; subs1 = subs; views1 = r.views(); }
+			if (n == 5) money5 = money;
+			flame += r.flameGain();
+			flameMax = Math.max(flameMax, flame);
+			if (flame >= ChannelBalance.BAN_FLAME) {
+				bans++;
+				clock += ChannelBalance.BAN_TICKS / 20.0;
+				flame = ChannelBalance.UNBAN_FLAME_CAP;
+			}
+			if (silver < 0 && subs >= ChannelBalance.SILVER_SUBS) { silver = n; silverSec = (long) clock; }
+			if (gold < 0 && subs >= ChannelBalance.GOLD_SUBS) { gold = n; goldSec = (long) clock; }
+		}
+		return new Sim(silver, silverSec, gold, goldSec, bans, subs, money1, money5, subs1, views1, new double[] {flameMax});
+	}
+
+	static String hm(long sec) { return sec / 60 + "分"; }
+
+	static long med(long[] a) { long[] b = a.clone(); Arrays.sort(b); return b[b.length / 2]; }
+
+	static void testSimulation() {
+		System.out.println("  --- 再生ボタン到達シミュレーション（現行の ChannelBalance。20 回の中央値）---");
+		System.out.println("  前提: 同じ種類の30秒動画（SDカード1枚）を撮ってはアップを繰り返す。1本 = 外出→撮影30秒→帰宅→アップで約4分。停止は実時間3分。");
+		System.out.println("        登録者は動画ごとに即反映として計算（実際は再生数が約6分かけて伸びる分だけ遅れる）。");
+		Object[][] cases = {{"上手い(30秒に撮れ高を詰めた動画)", good30()}, {"普通(撮れ高が約半分)", normal3min()},
+			{"何も撮らない", emptyVideo()}, {"悪質ネタ連打", nasty3min()}, {"コーラ噴射だけ連打", colaSpam3min()}};
+		Sim[] med = new Sim[cases.length];
+		for (int c = 0; c < cases.length; c++) {
+			@SuppressWarnings("unchecked") List<Recording.Header> v = (List<Recording.Header>) cases[c][1];
+			int runs = 20;
+			Sim[] rs = new Sim[runs];
+			long[] sn = new long[runs], ss = new long[runs], gn = new long[runs], gs = new long[runs], bn = new long[runs], se = new long[runs], m1 = new long[runs], m5 = new long[runs], s1 = new long[runs], v1 = new long[runs];
+			for (int i = 0; i < runs; i++) {
+				rs[i] = simulate(v, i * 1_000_003L + 11, 240, c == 2 ? 300 : 120);
+				sn[i] = rs[i].silverN() < 0 ? 9999 : rs[i].silverN(); ss[i] = rs[i].silverSec();
+				gn[i] = rs[i].goldN() < 0 ? 9999 : rs[i].goldN(); gs[i] = rs[i].goldSec();
+				bn[i] = rs[i].bans(); se[i] = rs[i].subsEnd(); m1[i] = rs[i].money1(); m5[i] = rs[i].money5(); s1[i] = rs[i].subs1(); v1[i] = rs[i].views1();
+			}
+			med[c] = new Sim((int) med(sn), med(ss), (int) med(gn), med(gs), (int) med(bn), med(se), med(m1), med(m5), med(s1), med(v1), null);
+			Sim m = med[c];
+			System.out.printf("  【%s】%n    1本目: 再生%d 登録者+%d お金%d円 / 5本までの累計お金%d円%n    銀(10万人): %s  金(100万人): %s  停止回数: %d回  (120本後の登録者 %d人)%n",
+				cases[c][0], m.views1(), m.subs1(), m.money1(), m.money5(),
+				m.silverN() >= 9999 ? "届かない" : m.silverN() + "本 / " + hm(m.silverSec()),
+				m.goldN() >= 9999 ? "届かない" : m.goldN() + "本 / " + hm(m.goldSec()), m.bans(), m.subsEnd());
+		}
+		Sim good = med[0], normal = med[1], empty = med[2], nasty = med[3], spam = med[4];
+		// 目標: 上手くいけば 30 分（7〜8 本）で銀、2 時間（約 30 本）で金
+		check(good.silverN() >= 6 && good.silverN() <= 10, "good: silver around 7-8 videos (~30 min): " + good.silverN());
+		check(good.goldN() >= 24 && good.goldN() <= 36, "good: gold around 30 videos (~2h): " + good.goldN());
+		check(good.bans() == 0, "good play never gets banned: " + good.bans());
+		check(good.subs1() >= 300 && good.subs1() <= 5000, "good: first video gives hundreds to thousands of subs: " + good.subs1());
+		check(good.views1() >= 3000, "good: first video visibly takes off: " + good.views1());
+		// SDカード複数枚（長い動画）は少しだけ有利。2 倍にはならない
+		List<Recording.Header> two = new ArrayList<>(good30()); two.addAll(good30());
+		double s1 = score(good30(), 0, Map.of(), 5, 0).score(), s2 = score(two, 0, Map.of(), 5, 0).score();
+		check(s2 > s1 * 1.05 && s2 < s1 * 1.8, "2 clips: slightly better, not double: " + s2 / s1);
+		// 普通は 2〜3 倍の時間
+		double ratio = normal.silverN() / (double) good.silverN();
+		check(normal.silverN() < 9999 && ratio >= 1.8 && ratio <= 3.5, "normal takes ~2-3x as long: " + ratio);
+		// 何も撮らない動画・同じネタ連打は伸びにくい
+		check(empty.silverN() >= 9999 && empty.subsEnd() < 300, "empty videos never grow the channel: " + empty.subsEnd());
+		check(spam.silverN() >= 9999 || spam.silverN() > normal.silverN() * 2, "same-prank spam is slow: " + spam.silverN());
+		// 炎上: 悪質連打だけが停止する
+		check(nasty.bans() >= 1, "nasty spree gets banned");
+		// お金: 1 本目で最安の道具が 2〜3 個、5 本目くらいでドローン
+		check(good.money1() >= 2 * 120 && good.money1() <= 3 * 150 + 150, "first video buys 2-3 cheap props: " + good.money1());
+		check(good.money5() >= 4000 && good.money5() <= 30000, "5 videos buy the drone: " + good.money5());
+	}
+
 	static void testShop() {
 		Set<String> ids = new HashSet<>();
 		for (ShopCatalog.Entry e : ShopCatalog.ENTRIES) {
@@ -302,9 +409,9 @@ public class ChannelTest {
 	}
 
 	public static void main(String[] args) {
-		String[] names = {"scoring order", "repeats are weaker", "modifiers", "buzz and flame", "growth", "comment pools", "comments", "titles", "shop"};
+		String[] names = {"scoring order", "repeats are weaker", "modifiers", "buzz and flame", "growth", "comment pools", "comments", "titles", "shop", "simulation"};
 		Runnable[] tests = {ChannelTest::testScoringOrder, ChannelTest::testRepeatsAreWeaker, ChannelTest::testModifiers, ChannelTest::testBuzzAndFlame,
-			ChannelTest::testGrowth, ChannelTest::testCommentPools, ChannelTest::testComments, ChannelTest::testTitles, ChannelTest::testShop};
+			ChannelTest::testGrowth, ChannelTest::testCommentPools, ChannelTest::testComments, ChannelTest::testTitles, ChannelTest::testShop, ChannelTest::testSimulation};
 		int failed = 0;
 		for (int i = 0; i < tests.length; i++) {
 			try {

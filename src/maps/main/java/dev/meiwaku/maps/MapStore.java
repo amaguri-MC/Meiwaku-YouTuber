@@ -15,7 +15,12 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 public class MapStore extends SavedData {
 	/** 範囲はブロック座標（両端を含む）。dim は "minecraft:overworld" など。 */
 	public record Entry(String name, String dim, int minX, int minY, int minZ, int maxX, int maxY, int maxZ,
-						double exitX, double exitY, double exitZ) {
+						double exitX, double exitY, double exitZ,
+						double spawnX, double spawnY, double spawnZ) {
+		public static final double NO_SPAWN = -1.0e9;
+
+		public boolean hasSpawn() { return spawnY > NO_SPAWN / 2; }
+
 		public static final Codec<Entry> CODEC = RecordCodecBuilder.create(i -> i.group(
 			Codec.STRING.fieldOf("name").forGetter(Entry::name),
 			Codec.STRING.fieldOf("dim").forGetter(Entry::dim),
@@ -27,7 +32,11 @@ public class MapStore extends SavedData {
 			Codec.INT.fieldOf("max_z").forGetter(Entry::maxZ),
 			Codec.DOUBLE.fieldOf("exit_x").forGetter(Entry::exitX),
 			Codec.DOUBLE.fieldOf("exit_y").forGetter(Entry::exitY),
-			Codec.DOUBLE.fieldOf("exit_z").forGetter(Entry::exitZ)
+			Codec.DOUBLE.fieldOf("exit_z").forGetter(Entry::exitZ),
+			// 古いデータには無いので省略可（無ければ spawn 無し）
+			Codec.DOUBLE.optionalFieldOf("spawn_x", NO_SPAWN).forGetter(Entry::spawnX),
+			Codec.DOUBLE.optionalFieldOf("spawn_y", NO_SPAWN).forGetter(Entry::spawnY),
+			Codec.DOUBLE.optionalFieldOf("spawn_z", NO_SPAWN).forGetter(Entry::spawnZ)
 		).apply(i, Entry::new));
 
 		public boolean contains(String dimension, BlockPos p) {

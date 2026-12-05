@@ -12,8 +12,8 @@ import net.minecraft.world.item.Item;
 
 /** カメラ担当のアイテムと効果音の登録。 */
 public final class CameraItems {
-	/** SDカード1枚の容量（tick）。3分。 */
-	public static final int SD_CAPACITY_TICKS = 3600;
+	/** SDカード1枚の容量（tick）。30秒。 */
+	public static final int SD_CAPACITY_TICKS = 600;
 
 	public static final ResourceKey<Item> CAMERA_KEY = ResourceKey.create(Registries.ITEM, Meiwaku.id("camera"));
 	public static final ResourceKey<Item> SD_CARD_KEY = ResourceKey.create(Registries.ITEM, Meiwaku.id("sd_card"));

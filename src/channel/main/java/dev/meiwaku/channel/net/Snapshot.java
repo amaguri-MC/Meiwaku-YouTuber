@@ -7,7 +7,7 @@ import net.minecraft.network.FriendlyByteBuf;
 
 /** サーバー → クライアント: 画面に出す内容まるごと（チャンネル・手持ちのクリップ・ショップ）。 */
 public record Snapshot(String channelName, long subs, long money, long totalViews, int flamePct, int banSeconds,
-		List<ClipInfo> clips, List<VideoInfo> videos, List<ShopInfo> shop, String message, boolean ok) {
+		List<ClipInfo> clips, List<VideoInfo> videos, List<ShopInfo> shop, String message, boolean ok, int awards) {
 
 	/** 手持ちのSDカードに入っているクリップ。tags は採点・タイトル用（上限あり）。 */
 	public record ClipInfo(UUID id, int card, int duration, int selfie, int talk, List<TagInfo> tags) {}
@@ -72,6 +72,7 @@ public record Snapshot(String channelName, long subs, long money, long totalView
 		}
 		b.writeUtf(message, 200);
 		b.writeBoolean(ok);
+		b.writeVarInt(awards);
 	}
 
 	public static Snapshot read(FriendlyByteBuf b) {
@@ -98,7 +99,8 @@ public record Snapshot(String channelName, long subs, long money, long totalView
 		for (int i = 0; i < ns; i++) shop.add(new ShopInfo(b.readUtf(64), b.readVarInt()));
 		String msg = b.readUtf(200);
 		boolean ok = b.readBoolean();
-		return new Snapshot(name, subs, money, views, flame, ban, clips, videos, shop, msg, ok);
+		int awards = b.readVarInt();
+		return new Snapshot(name, subs, money, views, flame, ban, clips, videos, shop, msg, ok, awards);
 	}
 
 	public static void writeLines(FriendlyByteBuf b, List<CommentLine> lines) {

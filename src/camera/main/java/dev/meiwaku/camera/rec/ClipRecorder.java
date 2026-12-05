@@ -4,6 +4,7 @@ import dev.meiwaku.camera.CameraItems;
 import dev.meiwaku.camera.SelfieMath;
 import dev.meiwaku.camera.drone.DroneEntity;
 import dev.meiwaku.camera.drone.DroneService;
+import dev.meiwaku.camera.stand.CameraStandEntity;
 import dev.meiwaku.camera.net.RecStatePayload;
 import dev.meiwaku.core.Meiwaku;
 import dev.meiwaku.core.npc.MeiwakuNpc;
@@ -60,7 +61,12 @@ final class ClipRecorder {
 
 	private static final Map<EntityType<?>, String> TYPE_IDS = new HashMap<>();
 
+	/** 録画者（スタンドの録画では null）。 */
 	final ServerPlayer player;
+	/** スタンドの録画なら、そのスタンド（プレイヤーの録画では null）。 */
+	final CameraStandEntity stand;
+	/** 視線の判定などに使う実体（プレイヤーかスタンド）。 */
+	final Entity source;
 	final ServerLevel level;
 	final Recording rec = new Recording();
 	/** 記録先の SD（開始時に選んだもの）。 */
@@ -84,20 +90,42 @@ final class ClipRecorder {
 	private final Map<UUID, Integer> keys = new HashMap<>();
 
 	ClipRecorder(ServerPlayer player, ItemStack sd) {
-		this.player = player;
-		this.level = player.level();
-		this.sd = sd;
-		this.baseUsed = dev.meiwaku.camera.SdCardItem.used(sd);
-		this.capacityLeft = CameraItems.SD_CAPACITY_TICKS - baseUsed;
-		rec.id = UUID.randomUUID();
+		this(player, null, player.level(), sd);
 		rec.owner = player.getUUID();
 		rec.ownerName = player.getName().getString();
-		rec.dimension = level.dimension().identifier().toString();
-		rec.createdEpochMs = System.currentTimeMillis();
 		this.camPos = player.getEyePosition();
 		this.camYaw = player.getYRot();
 		this.camPitch = player.getXRot();
 	}
+
+	/** スタンドの録画。持ち主=置いた人、CameraFrame はスタンドの位置・向きで固定。 */
+	ClipRecorder(CameraStandEntity stand, ItemStack sd) {
+		this(null, stand, (ServerLevel) stand.level(), sd);
+		rec.owner = stand.owner();
+		rec.ownerName = stand.ownerName();
+		this.camPos = stand.cameraPos();
+		this.camYaw = stand.getYRot();
+		this.camPitch = stand.getXRot();
+	}
+
+	private ClipRecorder(ServerPlayer player, CameraStandEntity stand, ServerLevel level, ItemStack sd) {
+		this.player = player;
+		this.stand = stand;
+		this.source = player != null ? player : stand;
+		this.level = level;
+		this.sd = sd;
+		this.baseUsed = dev.meiwaku.camera.SdCardItem.used(sd);
+		this.capacityLeft = CameraItems.SD_CAPACITY_TICKS - baseUsed;
+		rec.id = UUID.randomUUID();
+		rec.dimension = level.dimension().identifier().toString();
+		rec.createdEpochMs = System.currentTimeMillis();
+	}
+
+	/** チャットの距離などの基準になる位置（録画者の体、またはスタンド）。 */
+	/** RECORDERS のキー（録画者の UUID、スタンドなら実体の UUID）。 */
+	UUID key() { return player != null ? player.getUUID() : stand.getUUID(); }
+
+	Vec3 anchor() { return player != null ? player.position() : stand.position(); }
 
 	int remaining() { return capacityLeft - tick; }
 
@@ -130,7 +158,7 @@ final class ClipRecorder {
 	}
 
 	private boolean lineOfSight(Vec3 target) {
-		BlockHitResult hit = level.clip(new ClipContext(camPos, target, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+		BlockHitResult hit = level.clip(new ClipContext(camPos, target, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, source));
 		if (hit.getType() == HitResult.Type.MISS) return true;
 		return hit.getLocation().distanceToSqr(camPos) >= target.distanceToSqr(camPos) - 0.75;
 	}
@@ -141,22 +169,21 @@ final class ClipRecorder {
 
 	/** 1 tick 進める。止めるべきなら理由を返す。 */
 	CameraService.StopReason tick() {
+		if (stand != null) return tickStand();
 		if (player.isRemoved() || player.hasDisconnected()) return CameraService.StopReason.LOGOUT;
 		if (!player.isAlive()) return CameraService.StopReason.DEATH;
 		if (player.level() != level) return CameraService.StopReason.DIMENSION;
-		if (player.isSpectator()) return CameraService.StopReason.MANUAL; // 視聴モード中は止める
 		if (holdsCamera()) notHeldTicks = 0;
 		else if (++notHeldTicks >= DROP_LIMIT_TICKS) return CameraService.StopReason.DROPPED;
 		if (remaining() <= 0) return CameraService.StopReason.FULL;
 
-		DroneEntity drone = DroneService.droneOf(player);
-		boolean selfie = drone == null && CameraService.selfieOn(player.getUUID()) && notHeldTicks == 0;
-		recordCamera(selfie, drone);
+		boolean selfie = recordCamera(DroneService.droneOf(player));
 		if (tick % 2 == 0) recordEntities();
 
 		boolean talking = voiceTick == tick || tick < chatTalkUntil;
 		if (talking) {
 			rec.talkTicks++;
+			// 三人称の前向き（自分の顔側から見ている）で喋ると 3 秒ごとに自撮りトーク
 			if (selfie && tick - lastSelfieTalk >= SELFIE_TALK_INTERVAL) {
 				lastSelfieTalk = tick;
 				PrankEvents.fire(PrankEvent.of(level, PrankType.SELFIE_TALK, player.getEyePosition(), player.getUUID()));
@@ -169,32 +196,55 @@ final class ClipRecorder {
 		return null;
 	}
 
+	/** スタンドの 1 tick。SD が抜かれた・いっぱい・スタンドが消えたら止める。 */
+	private CameraService.StopReason tickStand() {
+		if (stand.isRemoved()) return CameraService.StopReason.STAND_GONE;
+		if (stand.sd() != sd) return CameraService.StopReason.SD_REMOVED;
+		if (remaining() <= 0) return CameraService.StopReason.FULL;
+		camPos = stand.cameraPos();
+		camYaw = stand.getYRot();
+		camPitch = stand.getXRot();
+		camSelfie = false;
+		rec.camera.add(new Recording.CameraFrame(tick, camPos.x, camPos.y, camPos.z, camYaw, camPitch, false, SelfieMath.FOV));
+		if (tick % 2 == 0) recordEntities();
+		if (voiceTick == tick || tick < chatTalkUntil) rec.talkTicks++;
+		tick++;
+		return null;
+	}
+
 	void sendState(boolean recording) {
-		if (player.hasDisconnected()) return;
+		if (player == null || player.hasDisconnected()) return;
 		ServerPlayNetworking.send(player, new RecStatePayload(recording, tick, Math.max(0, remaining()), CameraItems.SD_CAPACITY_TICKS));
 	}
 
-	private void recordCamera(boolean selfie, DroneEntity drone) {
+	/** プレイヤーの CameraFrame を作って記録する。三人称の前向きなら true（= 自撮り）。 */
+	private boolean recordCamera(DroneEntity drone) {
 		Vec3 eye = player.getEyePosition();
-		float yaw = player.getYRot(), pitch = player.getXRot();
-		SelfieMath.Pose pose;
+		double x = eye.x, y = eye.y, z = eye.z;
+		float yaw = player.getYRot(), pitch = player.getXRot(), fov = SelfieMath.FOV;
+		boolean selfie = false;
 		if (drone != null) {
 			// ドローン操縦中: ドローンの位置と向きで撮る
-			pose = SelfieMath.normal(drone.getX(), drone.getEyeY(), drone.getZ(), drone.getYRot(), drone.getXRot());
-		} else if (selfie) {
-			double len = SelfieMath.probeLength();
-			Vec3 to = eye.add(SelfieMath.dirX(yaw) * len, 0.0, SelfieMath.dirZ(yaw) * len);
-			BlockHitResult hit = level.clip(new ClipContext(eye, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player));
-			double hitDist = hit.getType() == HitResult.Type.MISS ? -1.0 : hit.getLocation().distanceTo(eye);
-			pose = SelfieMath.selfie(eye.x, eye.y, eye.z, yaw, SelfieMath.clipDistance(hitDist));
+			x = drone.getX(); y = drone.getEyeY(); z = drone.getZ();
+			yaw = drone.getYRot(); pitch = drone.getXRot();
 		} else {
-			pose = SelfieMath.normal(eye.x, eye.y, eye.z, yaw, pitch);
+			// クライアントが実際に映しているカメラ。近く（8ブロック以内）で新しい値のときだけ採用、無ければ目の位置
+			CameraService.View v = CameraService.viewOf(player.getUUID());
+			int now = level.getServer().getTickCount();
+			if (v != null && now - v.stamp() <= 1 && Float.isFinite(v.yaw()) && Float.isFinite(v.pitch())
+				&& SelfieMath.trustView(eye.x, eye.y, eye.z, v.x(), v.y(), v.z())) {
+				x = v.x(); y = v.y(); z = v.z();
+				yaw = v.yaw(); pitch = v.pitch();
+				fov = SelfieMath.clampFov(v.fov());
+				selfie = v.perspective() == 2;
+			}
 		}
-		camPos = new Vec3(pose.x(), pose.y(), pose.z());
-		camYaw = pose.yaw();
-		camPitch = pose.pitch();
+		camPos = new Vec3(x, y, z);
+		camYaw = yaw;
+		camPitch = pitch;
 		camSelfie = selfie;
-		rec.camera.add(new Recording.CameraFrame(tick, pose.x(), pose.y(), pose.z(), pose.yaw(), pose.pitch(), selfie, SelfieMath.FOV));
+		rec.camera.add(new Recording.CameraFrame(tick, x, y, z, yaw, pitch, selfie, fov));
+		return selfie;
 	}
 
 	private static boolean wanted(Entity e) {
@@ -203,7 +253,7 @@ final class ClipRecorder {
 		if (e instanceof LivingEntity || e instanceof ItemEntity || e instanceof VehicleEntity
 			|| e instanceof FallingBlockEntity || e instanceof Projectile) return true;
 		var id = EntityType.getKey(e.getType());
-		return Meiwaku.MODID.equals(id.getNamespace()) && (id.getPath().equals("shopping_cart") || id.getPath().equals("drone"));
+		return Meiwaku.MODID.equals(id.getNamespace()) && (id.getPath().equals("shopping_cart") || id.getPath().equals("drone") || id.getPath().equals("camera_stand"));
 	}
 
 	private static String typeId(Entity e) {
