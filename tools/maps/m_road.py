@@ -98,6 +98,8 @@ def build(name='road', gaps_n=None, gaps_s=None):
         zp = 0 if side == 'N' else 39
         for x in (a + 2, b - 2):
             m.put(x, 1, zp, sp('potted_fern'))
+    BUS = [(75, 87, 'N'), (52, 64, 'S')]
+    DOORS = []
     # ---------- 小さな店 ----------
     def shop(x0, x1, kind, side):
         wall, roof, awn, interior, texts, scol = SHOPS[kind]
@@ -120,6 +122,10 @@ def build(name='road', gaps_n=None, gaps_s=None):
                 m.put(x0, y, zb(d), wallb); m.put(x1, y, zb(d), wallb)
         # ドア
         cx = (x0 + x1) // 2
+        for (ba, bb, bs) in BUS:                                              # バス停の屋根と重ならないよう入口をずらす
+            if bs == side and cx - 2 <= bb and cx + 3 >= ba:
+                cx = x0 + 4 if (ba - x0) >= 7 else x1 - 5
+        DOORS.append((cx, front + step, side))
         for dx in (0, 1):
             m.put(cx + dx, 1, front, sp('oak_door', facing=out, half='lower', hinge='left' if dx == 0 else 'right', open=False, powered=False))
             m.put(cx + dx, 2, front, sp('oak_door', facing=out, half='upper', hinge='left' if dx == 0 else 'right', open=False, powered=False))
@@ -200,10 +206,14 @@ def build(name='road', gaps_n=None, gaps_s=None):
     # 自販機
     vend = [(10, 5, 'red'), (51, 34, 'blue'), (100, 5, 'orange'), (101, 5, 'red'), (111, 34, 'blue'), (145, 5, 'lime'), (30, 5, 'blue'), (80, 34, 'red')]
     for (x, z, c) in vend:
+        if any(abs(x - dxx) <= 2 and z == dzz for (dxx, dzz, _s) in DOORS) or any(a <= x <= b and (z == 34 if s == 'S' else z == 5) for (a, b, s) in BUS):
+            continue
         m.put(x, 1, z, sp(c + '_concrete')); m.put(x, 2, z, sp('light_blue_stained_glass'))
         m.put(x, 3, z, sp('white_concrete'))
     # ベンチ（chair は seats タグ）
     for (x, z, fc) in [(24, 7, 'south'), (25, 7, 'south'), (45, 33, 'north'), (46, 33, 'north'), (92, 7, 'south'), (93, 7, 'south'), (150, 33, 'north'), (105, 7, 'south'), (141, 7, 'south'), (11, 33, 'north')]:
+        if any(abs(x - dxx) <= 2 and abs(z - dzz) <= 1 for (dxx, dzz, _s) in DOORS):
+            continue
         m.put(x, 1, z, P('chair', facing=fc))
     # ---------- 信号機（飾り） ----------
     for (a, b) in CROSS:

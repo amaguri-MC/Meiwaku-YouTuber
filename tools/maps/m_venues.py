@@ -122,7 +122,7 @@ def convenience():
     tw, th = Map.jsize('マート', 6)
     m.jtext('マート', 14 - tw // 2 + 1, 5 + (5 - th) // 2, 19, white, px=6)
     m.fill(3, 5, 3, 24, 5, 18, sp('smooth_quartz'))                         # 店内の下げ天井（その上は空洞）
-    m.fill(3, 6, 3, 24, 10, 18, AIR)
+    m.fill(3, 6, 3, 24, 10, 18, sp('white_concrete'))                      # 下げ天井の上は埋める（行けない空洞を作らない）
     # 棚（飲料の冷蔵ケース＝奥の壁）
     for x in range(4, 24):
         for y in (1, 2, 3):
@@ -391,6 +391,8 @@ def station():
                 m.put(x, 7, z, sp('smooth_stone_slab', type='bottom'))
         for x in range(8, 76, 10):
             for z in (z0, z1):
+                if x == 68 or (x == 38 and z == 16):          # 跨線橋の階段と改札の前は柱を立てない
+                    continue
                 m.fill(x, 1, z, x, 6, z, sp('light_gray_concrete'))
     for x in range(8, 76, 10):
         for z in (4, 14): m.put(x, 6, z, sp('lantern', hanging=True))

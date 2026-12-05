@@ -8,14 +8,14 @@ item mall 0 0 -72
 item office 0 100 -40
 item library 0 160 -36
 item cinema 0 212 -32
-item station 0 256 -24
+item station 0 400 -24
 item arcade 0 340 -28
 item furniture 2 72 96
 item staffroom 2 128 76
 item school 2 168 68
 item family_restaurant 2 212 68
 item convenience 2 240 70
-item park 2 296 96
+item park 0 268 -56
 item home 2 338 62
 item house1 2 358 58
 item house2 2 382 58
@@ -26,12 +26,12 @@ gap N 179 190
 gap N 227 238
 gap N 291 302
 gap N 353 364
+gap N 435 446
 gap S 30 41
 gap S 98 109
 gap S 143 154
 gap S 186 197
 gap S 220 231
-gap S 262 273
 gap S 322 333
 gap S 343 354
 gap S 367 378

@@ -127,7 +127,7 @@ def awning(m, c):
     for x in range(x0 + 1, x1):
         if d0 - 2 <= x <= d1 + 2:
             continue
-        if m.get(x, y, z1 + 1) != AIR or z1 + 1 >= m.D:
+        if m.get(x, y, z1 + 1) != AIR or z1 + 1 >= m.D or m.get(x, y - 1, z1 + 1) != AIR:
             continue
         n = a if (x // 2) % 2 == 0 else b
         if n.endswith('_stairs'):
@@ -148,10 +148,8 @@ def vestibule(m, c):
             for y in range(1, ry):
                 m.put(x, y, z, sp('light_blue_stained_glass'))
         for x in range(d0 - 1, d1 + 2):
-            m.put(x, ry, z, sp('smooth_quartz_slab', type='bottom'))
-    for x in range(d0 - 1, d1 + 2):
-        if k:
-            m.put(x, ry, z1 + depth, sp('quartz_slab', type='bottom') if False else sp('smooth_quartz_slab', type='bottom'))
+            if 'slab' not in m.get(x, ry + 1, z):             # もとの庇がすぐ上にあれば二重にしない
+                m.put(x, ry, z, sp('smooth_quartz_slab', type='bottom'))
     m.put(d0 - 1, ry, z1 + depth, sp('lantern', hanging=True)) if False else None
     m.put(d0, ry - 1, z1 + depth, sp('lantern', hanging=True)) if False else None
     m.put((d0 + d1) // 2, ry - 1, z1 + 1, sp('sea_lantern'))
@@ -446,7 +444,35 @@ def extras(name, m):
                 m.put(x, 1, z, sp('iron_bars'))
 
 
+def eaves(m, c):
+    """屋根のひさし: 壁の外側に1マス張り出す薄い帯（北・東・西。南は庇・看板があるので入口まわりを避ける）。"""
+    x0, z0, x1, z1 = c['shell']
+    y = c['roof']
+    d0, d1 = c['door']
+    for x in range(x0 - 1, x1 + 2):
+        for z in (z0 - 1, z1 + 1):
+            if z == z1 + 1 and (d0 - 2 <= x <= d1 + 2):
+                continue
+            if m.get(x, y, z) == AIR and m.get(x, y - 1, z) == AIR:
+                m.put(x, y, z, sp('stone_brick_slab', type='bottom'))
+    for z in range(z0, z1 + 1):
+        for x in (x0 - 1, x1 + 1):
+            if m.get(x, y, z) == AIR and m.get(x, y - 1, z) == AIR:
+                m.put(x, y, z, sp('stone_brick_slab', type='bottom'))
+
+
+HOUSES = {
+    'home': dict(shell=(2, 2, 19, 15), trim='spruce_trapdoor'),
+    'house1': dict(shell=(2, 2, 15, 11), trim='spruce_trapdoor'),
+    'house2': dict(shell=(2, 2, 15, 11), trim='spruce_trapdoor'),
+    'house3': dict(shell=(2, 2, 15, 11), trim='spruce_trapdoor'),
+}
+
+
 def apply(name, m):
+    if name in HOUSES:
+        baseboard(m, HOUSES[name])
+        return
     if name in ('station', 'park'):
         extras(name, m)
     c = CFG.get(name)
@@ -455,10 +481,11 @@ def apply(name, m):
     corner_quoins(m, c)
     plinth(m, c)
     sills(m, c)
+    outdoor_props(m, c)
     awning(m, c)
     vestibule(m, c)
     rooftop(m, c)
-    outdoor_props(m, c)
+    eaves(m, c)
     floor_pattern(m, c)
     ceiling(m, c)
     baseboard(m, c)

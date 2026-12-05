@@ -17,9 +17,9 @@ def gable(m, x0, z0, x1, z1, y0, stairs, wall):
             for z in range(z0 + k + 1, z1 - k):
                 m.put(x, y, z, wall)
             m.put(x, y - 0, z0 + k, wall) if False else None
-        for x in range(x0 + 1, x1):                          # 屋根裏は塞ぐ（天井の上は空洞）
+        for x in range(x0 + 1, x1):                          # 屋根裏は埋める（行けない空洞を作らない）
             for z in range(z0 + k + 1, z1 - k):
-                m.put(x, y, z, AIR)
+                m.put(x, y, z, sp('white_concrete'))
 
 
 def house_shell(m, x0, z0, x1, z1, h, ax, wall, plinth, roof, trim):
@@ -212,6 +212,9 @@ def home():
             m.put(11, y, z, sp('white_concrete'))
     m.clear(11, 6, 8, 11, 8, 9)
     m.fill(3, 5, 3, 10, 5, 14, sp('spruce_planks'))
+    for z in range(11, 15):                                   # 階段の吹き抜けは床を張らない
+        for x in (3, 4):
+            m.put(x, 5, z, AIR)
     m.fill(5, 5, 3, 9, 5, 9, sp('blue_wool'))
     m.put(6, 6, 4, sp('blue_bed', facing='south', part='head', occupied=False))
     m.put(6, 6, 3, sp('blue_bed', facing='south', part='foot', occupied=False)) if False else None

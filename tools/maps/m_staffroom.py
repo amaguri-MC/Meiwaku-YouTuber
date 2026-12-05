@@ -114,7 +114,7 @@ def build():
         for cz in (8, 11, 14, 17):
             m.put(cx, 1, cz, sp('birch_slab', type='top'))
             m.put(cx, 1, cz + 1, P('school_chair', facing='north'))
-    for x in range(30, 46):                                                 # 後ろのロッカー
+    for x in list(range(30, 36)) + list(range(39, 46)):                     # 後ろのロッカー（教室の入口 x36-37 はあける）
         m.put(x, 1, 20, sp('light_gray_concrete')); m.put(x, 2, 20, sp('light_gray_concrete')); m.put(x, 3, 20, sp('light_blue_concrete'))
     m.put(30, 1, 3, sp('potted_fern')); m.put(45, 1, 3, sp('potted_cornflower'))
     # ---------- 体育館棟（school）への渡り廊下: 西の壁（街では180度回って東側）を廊下の高さだけ開ける ----------

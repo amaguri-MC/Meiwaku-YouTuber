@@ -110,6 +110,8 @@ def build():
                 x = cx + dx
                 m.put(x, 1, cz, P('office_chair', facing='south')); m.put(x, 1, cz + 3, P('office_chair', facing='north'))
                 m.put(x, 1, cz + 1, P('office_desk', facing='north')); m.put(x, 1, cz + 2, P('office_desk', facing='south'))
+    for xx in (15, 24):                                             # 仕切りぎわの中央の席は座れない（隣が席だけ）ので、席を外して机は飾りの天板にする
+        m.put(xx, 1, 19, AIR); m.put(xx, 1, 18, sp('spruce_slab', type='top'))
     # 部長席
     m.fill(24, 0, 3, 32, 0, 6, sp('red_wool'))
     for x in range(26, 31):

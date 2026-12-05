@@ -90,7 +90,7 @@ class Grid:
             if short.endswith('froglight'):
                 p = False
             self.ps[i] = p
-            self.fl[i] = (not p) and not any(t in short for t in NOFLOOR_SUB) and not a
+            self.fl[i] = (not p) and not any(t in short for t in NOFLOOR_SUB if not (t == 'lantern' and short == 'sea_lantern')) and not a
             if 'iron_bars' in short: self.fl[i] = False
             self.stair[i] = short.endswith('_stairs')
             self.slab[i] = short.endswith('_slab')
@@ -157,6 +157,15 @@ def check_map(m, issues):
     seen = bfs(g, [st])
     reach_xz = {}
     for (x, fy, z) in seen: reach_xz.setdefault((x, z), []).append(fy)
+    # 参考: 幅1の細い通路になっている歩行マス（2x2 のどれにも入らない）の数
+    narrow = 0
+    for (x, fy, z) in seen:
+        okk = False
+        for ox in (0, -1):
+            for oz in (0, -1):
+                if all((x + ox + a, fy, z + oz + b) in seen for a in (0, 1) for b in (0, 1)): okk = True
+        if not okk: narrow += 1
+    m.narrow = narrow
     # マーカー
     for t, s, v in m.markers:
         if t in ('npc', 'cart', 'spawn'):
@@ -177,6 +186,7 @@ def check_map(m, issues):
                 if m.info[g.idx(x, fy, z)][0].startswith('meiwaku:'): continue
                 if any((x, f2, z) in seen and all(g.idx(x, yy, z) > 0 and not g.ps[g.idx(x, yy, z)] for yy in range(f2 + 1, fy)) for f2 in range(max(0, fy - 6), fy)):
                     continue                               # 棚・カウンター・箱の天板（歩ける床の上に積んだもの）
+                if fy >= 1 and g.passable(x, fy - 1, z) and (g.slab[g.idx(x, fy, z)] or g.stair[g.idx(x, fy, z)]): continue   # ひさし・屋根
                 if fy <= 4 and all(g.idx(x, yy, z) > 0 and not g.ps[g.idx(x, yy, z)] for yy in range(0, fy)):
                     continue
                 roofed = any(g.idx(x, y, z) > 0 and not g.ps[g.idx(x, y, z)] for y in range(fy + 3, min(H, fy + 10)))
@@ -221,6 +231,8 @@ def check_map(m, issues):
                         ok = any((x + dx, fy, z + dz) in seen for fy in (y - 1, y - 2, y))
                         sj = g.idx(x + dx, y, z + dz)
                         if sj > 0 and m.info[sj][0] in SEATS: ok = True
+                        sj = g.idx(x + dx, y - 1, z + dz)
+                        if sj > 0 and m.info[sj][0] in SEATS: ok = True            # 机の上の物（PC）の手前の椅子
                         if not ok and nm != 'meiwaku:product_shelf':
                             issues.append('%s の使う側が空いていない/届かない (%d,%d,%d) facing=%s' % (nm.split(':')[1], x, y, z, f))
     # 階段
@@ -239,6 +251,9 @@ def check_map(m, issues):
                 dx, dz = VEC[f]
                 up = any(g.floor_ok(x + dx, fy, z + dz) for fy in (y, y + 1))
                 dn = any(g.floor_ok(x - dx, fy, z - dz) for fy in (y - 1, y))
+                roofed_ = any(g.idx(x, yy, z) > 0 and not g.ps[g.idx(x, yy, z)] for yy in range(y + 3, min(H, y + 12)))
+                if roofed_ and (x, y, z) not in seen and not any((x + ddx, ff, z + ddz) in seen for ddx, ddz in VEC.values() for ff in (y - 1, y, y + 1)):
+                    issues.append('階段に歩いて届かない (%d,%d,%d) facing=%s' % (x, y, z, f))
                 if not (up or dn):
                     continue                                   # 段の途中だけ見ても仕方ない（連結は BFS が見る）
                 if up and not dn and (x, y, z) in seen:
@@ -266,6 +281,9 @@ def check_map(m, issues):
                             issues.append('ドアの横が壁でない (%d,%d,%d) 横(%d,%d,%d)' % (x, y, z, x + px * s, yy, z + pz * s)); break
                 if g.idx(x, y - 1, z) <= 0 or g.ps[g.idx(x, y - 1, z)]:
                     issues.append('ドアの足元に床が無い (%d,%d,%d)' % (x, y, z))
+                sides_seen = [any((x + dx * s, fy, z + dz * s) in seen for fy in (y - 1, y - 2, y)) for s in (1, -1)]
+                if not any(sides_seen):
+                    issues.append('ドアの両側とも歩いて届かない (%d,%d,%d)' % (x, y, z))
                 for s in (1, -1):
                     ax_, az_ = x + dx * s, z + dz * s
                     if not any(g.floor_ok(ax_, fy, az_) for fy in (y - 1, y - 2, y)) :
@@ -374,7 +392,7 @@ def main():
         issues = []
         check_map(maps[n], issues)
         # 同じ種類をまとめる
-        out.append('== %s (%dx%dx%d): %d 件' % (n, maps[n].W, maps[n].D, maps[n].H, len(issues)))
+        out.append('== %s (%dx%dx%d): %d 件   [参考: 幅1の歩行マス %d]' % (n, maps[n].W, maps[n].D, maps[n].H, len(issues), getattr(maps[n], 'narrow', 0)))
         for s in issues[:60]: out.append('  - ' + s)
         if len(issues) > 60: out.append('  ... ほか %d 件' % (len(issues) - 60))
         total += len(issues)
