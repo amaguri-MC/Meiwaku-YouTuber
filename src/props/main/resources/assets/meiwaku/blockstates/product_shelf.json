@@ -1,0 +1,324 @@
+{
+	"multipart": [
+		{
+			"when": {
+				"facing": "north",
+				"product": "snack"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_snack",
+				"y": 0
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"product": "snack"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_snack",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"product": "snack"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_snack",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"product": "snack"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_snack",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"product": "drink"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_drink",
+				"y": 0
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"product": "drink"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_drink",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"product": "drink"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_drink",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"product": "drink"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_drink",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"product": "cola"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_cola",
+				"y": 0
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"product": "cola"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_cola",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"product": "cola"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_cola",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"product": "cola"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_cola",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"product": "toy"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_toy",
+				"y": 0
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"product": "toy"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_toy",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"product": "toy"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_toy",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"product": "toy"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_toy",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"product": "toilet_paper"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_toilet_paper",
+				"y": 0
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"product": "toilet_paper"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_toilet_paper",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"product": "toilet_paper"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_toilet_paper",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"product": "toilet_paper"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_toilet_paper",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"product": "veggie"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_veggie",
+				"y": 0
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"product": "veggie"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_veggie",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"product": "veggie"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_veggie",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"product": "veggie"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_veggie",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"product": "appliance"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_appliance",
+				"y": 0
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"product": "appliance"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_appliance",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"product": "appliance"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_appliance",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"product": "appliance"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_appliance",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"product": "empty"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_empty",
+				"y": 0
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"product": "empty"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_empty",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"product": "empty"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_empty",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"product": "empty"
+			},
+			"apply": {
+				"model": "meiwaku:block/product_shelf_empty",
+				"y": 270
+			}
+		}
+	]
+}

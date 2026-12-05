@@ -1,0 +1,13 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"minecraft:paper",
+		"minecraft:gunpowder",
+		"minecraft:yellow_dye"
+	],
+	"result": {
+		"id": "meiwaku:party_popper",
+		"count": 2
+	}
+}

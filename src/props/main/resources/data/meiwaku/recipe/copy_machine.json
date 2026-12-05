@@ -1,0 +1,18 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"III",
+		"IGI",
+		"IPI"
+	],
+	"key": {
+		"I": "minecraft:iron_ingot",
+		"G": "minecraft:glass_pane",
+		"P": "minecraft:paper"
+	},
+	"result": {
+		"id": "meiwaku:copy_machine",
+		"count": 1
+	}
+}

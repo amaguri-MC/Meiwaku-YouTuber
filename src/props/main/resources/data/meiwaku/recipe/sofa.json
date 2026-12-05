@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"RRR",
+		"PPP",
+		"P P"
+	],
+	"key": {
+		"R": "minecraft:red_wool",
+		"P": "#minecraft:planks"
+	},
+	"result": {
+		"id": "meiwaku:sofa",
+		"count": 1
+	}
+}

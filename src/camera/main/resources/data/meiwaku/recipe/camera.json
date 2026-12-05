@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "equipment",
+	"key": {
+		"I": "minecraft:iron_ingot",
+		"G": "minecraft:glass",
+		"R": "minecraft:redstone"
+	},
+	"pattern": [
+		"III",
+		"IGR",
+		"III"
+	],
+	"result": {
+		"id": "meiwaku:camera"
+	}
+}

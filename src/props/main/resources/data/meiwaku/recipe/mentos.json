@@ -1,0 +1,13 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"minecraft:sugar",
+		"minecraft:sugar",
+		"minecraft:paper"
+	],
+	"result": {
+		"id": "meiwaku:mentos",
+		"count": 4
+	}
+}

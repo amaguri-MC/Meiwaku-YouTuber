@@ -1,0 +1,215 @@
+{
+ "camera.rec_start": {
+  "sounds": [
+   "meiwaku:camera/rec_start"
+  ]
+ },
+ "camera.rec_stop": {
+  "sounds": [
+   "meiwaku:camera/rec_stop"
+  ]
+ },
+ "camera.sd_full": {
+  "sounds": [
+   "meiwaku:camera/sd_full"
+  ]
+ },
+ "channel.coin": {
+  "sounds": [
+   "meiwaku:channel/coin"
+  ]
+ },
+ "channel.fanfare": {
+  "sounds": [
+   "meiwaku:channel/fanfare"
+  ]
+ },
+ "channel.ban": {
+  "sounds": [
+   "meiwaku:channel/ban"
+  ]
+ },
+ "npc.startled": {
+  "sounds": [
+   {
+    "name": "meiwaku:npc/startled1",
+    "pitch": 1.0
+   },
+   {
+    "name": "meiwaku:npc/startled2",
+    "pitch": 1.0
+   }
+  ]
+ },
+ "npc.angry": {
+  "sounds": [
+   {
+    "name": "meiwaku:npc/angry1",
+    "pitch": 1.0
+   },
+   {
+    "name": "meiwaku:npc/angry2",
+    "pitch": 1.0
+   }
+  ]
+ },
+ "npc.laugh": {
+  "sounds": [
+   {
+    "name": "meiwaku:npc/laugh1",
+    "pitch": 1.0
+   },
+   {
+    "name": "meiwaku:npc/laugh2",
+    "pitch": 1.0
+   }
+  ]
+ },
+ "npc.embarrassed": {
+  "sounds": [
+   {
+    "name": "meiwaku:npc/embarrassed1",
+    "pitch": 1.0
+   },
+   {
+    "name": "meiwaku:npc/embarrassed2",
+    "pitch": 1.0
+   }
+  ]
+ },
+ "npc.car_honk": {
+  "sounds": [
+   {
+    "name": "meiwaku:npc/car_honk1",
+    "pitch": 1.0
+   },
+   {
+    "name": "meiwaku:npc/car_honk2",
+    "pitch": 1.0
+   }
+  ]
+ },
+ "npc.car_brake": {
+  "sounds": [
+   {
+    "name": "meiwaku:npc/car_brake1",
+    "pitch": 1.0
+   },
+   {
+    "name": "meiwaku:npc/car_brake2",
+    "pitch": 1.0
+   }
+  ]
+ },
+ "props.whoopee": {
+  "sounds": [
+   {
+    "name": "meiwaku:props/fart1",
+    "pitch": 1.0
+   },
+   {
+    "name": "meiwaku:props/fart2",
+    "pitch": 1.0
+   },
+   {
+    "name": "meiwaku:props/fart3",
+    "pitch": 1.0
+   },
+   {
+    "name": "meiwaku:props/fart4",
+    "pitch": 1.0
+   }
+  ],
+  "subtitle": "meiwaku.props.sub.whoopee"
+ },
+ "props.jet": {
+  "sounds": [
+   "meiwaku:props/jet"
+  ],
+  "subtitle": "meiwaku.props.sub.jet"
+ },
+ "props.geyser": {
+  "sounds": [
+   "meiwaku:props/geyser"
+  ],
+  "subtitle": "meiwaku.props.sub.geyser"
+ },
+ "props.fizz": {
+  "sounds": [
+   "meiwaku:props/fizz"
+  ],
+  "subtitle": "meiwaku.props.sub.fizz"
+ },
+ "props.crash": {
+  "sounds": [
+   "meiwaku:props/crash"
+  ],
+  "subtitle": "meiwaku.props.sub.crash"
+ },
+ "props.airhorn": {
+  "sounds": [
+   "meiwaku:props/airhorn"
+  ],
+  "subtitle": "meiwaku.props.sub.airhorn"
+ },
+ "props.popper": {
+  "sounds": [
+   "meiwaku:props/popper"
+  ],
+  "subtitle": "meiwaku.props.sub.popper"
+ },
+ "props.splat": {
+  "sounds": [
+   "meiwaku:props/splat"
+  ],
+  "subtitle": "meiwaku.props.sub.splat"
+ },
+ "props.slip": {
+  "sounds": [
+   "meiwaku:props/slip"
+  ],
+  "subtitle": "meiwaku.props.sub.slip"
+ },
+ "props.cart_roll": {
+  "sounds": [
+   "meiwaku:props/cart_roll"
+  ],
+  "subtitle": "meiwaku.props.sub.cart_roll"
+ },
+ "props.register": {
+  "sounds": [
+   "meiwaku:props/register"
+  ],
+  "subtitle": "meiwaku.props.sub.register"
+ },
+ "props.megaphone": {
+  "sounds": [
+   "meiwaku:props/megaphone"
+  ],
+  "subtitle": "meiwaku.props.sub.megaphone"
+ },
+ "props.paper": {
+  "sounds": [
+   "meiwaku:props/paper"
+  ],
+  "subtitle": "meiwaku.props.sub.paper"
+ },
+ "replay.switch": {
+  "subtitle": "meiwaku.replay.subtitle.switch",
+  "sounds": [
+   {
+    "name": "meiwaku:replay/switch",
+    "stream": false
+   }
+  ]
+ },
+ "replay.end": {
+  "subtitle": "meiwaku.replay.subtitle.end",
+  "sounds": [
+   {
+    "name": "meiwaku:replay/end",
+    "stream": false
+   }
+  ]
+ }
+}

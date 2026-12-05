@@ -1,0 +1,71 @@
+{
+	"schemaVersion": 1,
+	"id": "meiwaku",
+	"version": "${version}",
+	"name": "迷惑系YouTuber Mod",
+	"description": "カメラで迷惑動画を撮ってアップ！再生数とコメントで稼げ",
+	"authors": [
+		"amaguri-MC"
+	],
+	"license": "All-Rights-Reserved",
+	"icon": "assets/meiwaku/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"dev.meiwaku.core.Meiwaku",
+			"dev.meiwaku.camera.CameraMod",
+			"dev.meiwaku.replay.ReplayMod",
+			"dev.meiwaku.channel.ChannelMod",
+			"dev.meiwaku.props.PropsMod",
+			"dev.meiwaku.npc.NpcMod",
+			"dev.meiwaku.maps.MapsMod"
+		],
+		"client": [
+			"dev.meiwaku.camera.client.CameraClient",
+			"dev.meiwaku.replay.client.ReplayClient",
+			"dev.meiwaku.channel.client.ChannelClient",
+			"dev.meiwaku.props.client.PropsClient",
+			"dev.meiwaku.npc.client.NpcClient"
+		],
+		"voicechat": [
+			"dev.meiwaku.core.voice.MeiwakuVoicePlugin"
+		]
+	},
+	"mixins": [
+		"meiwaku.camera.mixins.json",
+		{
+			"config": "meiwaku.camera.client.mixins.json",
+			"environment": "client"
+		},
+		"meiwaku.replay.mixins.json",
+		{
+			"config": "meiwaku.replay.client.mixins.json",
+			"environment": "client"
+		},
+		"meiwaku.channel.mixins.json",
+		{
+			"config": "meiwaku.channel.client.mixins.json",
+			"environment": "client"
+		},
+		"meiwaku.props.mixins.json",
+		{
+			"config": "meiwaku.props.client.mixins.json",
+			"environment": "client"
+		},
+		"meiwaku.npc.mixins.json",
+		{
+			"config": "meiwaku.npc.client.mixins.json",
+			"environment": "client"
+		},
+		"meiwaku.maps.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"suggests": {
+		"voicechat": "*"
+	}
+}

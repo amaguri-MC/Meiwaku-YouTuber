@@ -1,0 +1,75 @@
+package dev.meiwaku.channel.data;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** プレイヤー 1 人のチャンネル（サーバー保存）。 */
+public final class Channel {
+	public static final int MAX_VIDEOS = 100;
+
+	public static final Codec<Channel> CODEC = RecordCodecBuilder.create(i -> i.group(
+		Codec.STRING.optionalFieldOf("name", "").forGetter(c -> c.name),
+		Codec.LONG.optionalFieldOf("subs", 0L).forGetter(c -> c.subs),
+		Codec.LONG.optionalFieldOf("money", 0L).forGetter(c -> c.money),
+		Codec.LONG.optionalFieldOf("total_views", 0L).forGetter(c -> c.totalViews),
+		Codec.DOUBLE.optionalFieldOf("flame", 0.0).forGetter(c -> c.flame),
+		Codec.LONG.optionalFieldOf("ban_until", 0L).forGetter(c -> c.banUntil),
+		Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("type_uses", Map.of()).forGetter(c -> c.typeUses),
+		Video.CODEC.listOf().optionalFieldOf("videos", List.of()).forGetter(c -> c.videos)
+	).apply(i, Channel::new));
+
+	public String name;
+	public long subs;
+	public long money;
+	public long totalViews;
+	/** 炎上度 0〜（100 でチャンネル停止）。 */
+	public double flame;
+	/** 停止が解ける game time（0 = 停止していない）。 */
+	public long banUntil;
+	/** 過去の動画で使ったネタの回数（PrankType.name() → 回数）。 */
+	public final Map<String, Integer> typeUses;
+	/** 古い順。 */
+	public final List<Video> videos;
+
+	public Channel() {
+		this("", 0, 0, 0, 0, 0, Map.of(), List.of());
+	}
+
+	public Channel(String name, long subs, long money, long totalViews, double flame, long banUntil, Map<String, Integer> typeUses, List<Video> videos) {
+		this.name = name;
+		this.subs = subs;
+		this.money = money;
+		this.totalViews = totalViews;
+		this.flame = flame;
+		this.banUntil = banUntil;
+		this.typeUses = new HashMap<>(typeUses);
+		this.videos = new ArrayList<>(videos);
+	}
+
+	public Video video(UUID id) {
+		for (Video v : videos) if (v.id.equals(id)) return v;
+		return null;
+	}
+
+	public boolean banned(long gameTime) { return banUntil > gameTime; }
+
+	public boolean hasGrowing() {
+		for (Video v : videos) if (v.growing()) return true;
+		return false;
+	}
+
+	/** 古い動画から落として上限に収める（伸びている最中のものは残す）。 */
+	public void trim() {
+		while (videos.size() > MAX_VIDEOS) {
+			int idx = -1;
+			for (int i = 0; i < videos.size(); i++) if (!videos.get(i).growing()) { idx = i; break; }
+			if (idx < 0) break;
+			videos.remove(idx);
+		}
+	}
+}

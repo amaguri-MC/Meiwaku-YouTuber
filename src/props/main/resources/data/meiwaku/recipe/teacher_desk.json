@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"PPP",
+		"PCP",
+		"P P"
+	],
+	"key": {
+		"P": "#minecraft:planks",
+		"C": "minecraft:chest"
+	},
+	"result": {
+		"id": "meiwaku:teacher_desk",
+		"count": 1
+	}
+}

@@ -1,0 +1,13 @@
+{
+	"variants": {
+		"phase=0": {
+			"model": "meiwaku:block/cola_bottle"
+		},
+		"phase=1": {
+			"model": "meiwaku:block/cola_bottle_foam"
+		},
+		"phase=2": {
+			"model": "meiwaku:block/cola_bottle_empty"
+		}
+	}
+}

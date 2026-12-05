@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"minecraft:paper",
+		"minecraft:string",
+		"minecraft:red_dye",
+		"minecraft:blue_dye"
+	],
+	"result": {
+		"id": "meiwaku:paint_balloon",
+		"count": 2
+	}
+}

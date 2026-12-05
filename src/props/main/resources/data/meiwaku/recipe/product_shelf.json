@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"PSP",
+		"PSP",
+		"PSP"
+	],
+	"key": {
+		"P": "#minecraft:planks",
+		"S": "minecraft:stick"
+	},
+	"result": {
+		"id": "meiwaku:product_shelf",
+		"count": 1
+	}
+}

@@ -1,0 +1,57 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+repositories {
+	maven { name = 'henkelmax'; url = 'https://maven.maxhenkel.de/repository/public' }
+}
+
+// 担当ごとのフォルダを1つの jar に束ねる（担当: core camera replay channel props npc maps extra）
+def modules = ['camera', 'replay', 'channel', 'props', 'npc', 'maps']
+sourceSets {
+	main {
+		java.srcDirs = ['src/core/java'] + modules.collect { "src/${it}/main/java" }
+		resources.srcDirs = ['src/core/resources'] + modules.collect { "src/${it}/main/resources" }
+	}
+}
+
+loom {
+	splitEnvironmentSourceSets()
+	mods {
+		"meiwaku" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+sourceSets {
+	client {
+		java.srcDirs = ['src/core/client/java'] + modules.collect { "src/${it}/client/java" }
+		resources.srcDirs = ['src/core/client/resources'] + modules.collect { "src/${it}/client/resources" }
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// Simple Voice Chat は任意（入っていれば声を録音・再生）
+	compileOnly "de.maxhenkel.voicechat:voicechat-api:${project.voicechat_api_version}"
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+	filesMatching("fabric.mod.json") { expand "version": version }
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = 'UTF-8'
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}

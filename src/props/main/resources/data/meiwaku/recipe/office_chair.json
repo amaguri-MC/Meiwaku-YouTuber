@@ -1,0 +1,13 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"meiwaku:chair",
+		"minecraft:iron_ingot",
+		"minecraft:black_wool"
+	],
+	"result": {
+		"id": "meiwaku:office_chair",
+		"count": 1
+	}
+}

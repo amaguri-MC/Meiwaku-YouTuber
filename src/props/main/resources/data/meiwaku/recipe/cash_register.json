@@ -1,0 +1,18 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"III",
+		"IRI",
+		"ICI"
+	],
+	"key": {
+		"I": "minecraft:iron_ingot",
+		"R": "minecraft:redstone",
+		"C": "minecraft:chest"
+	},
+	"result": {
+		"id": "meiwaku:cash_register",
+		"count": 1
+	}
+}

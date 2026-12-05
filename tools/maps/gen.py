@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""街マップを決定的に生成する。
+出力:
+  src/maps/main/resources/data/meiwaku/maps/<name>.mwmap   マップデータ（gzip・独自形式。MapData.java が読む）
+  src/maps/main/resources/data/meiwaku/maps/town.txt      街の配置（位置関係）
+  tools/maps/out/manifest.json                            ブロック数・マーカー数（Java テストが照合）
+  agent/tasks/maps/preview_<name>.png                     プレビュー画像
+使い方: python3 tools/maps/gen.py
+"""
+import json, os, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+OUT_RES = os.path.join(ROOT, 'src', 'maps', 'main', 'resources', 'data', 'meiwaku', 'maps')
+OUT_MAN = os.path.join(HERE, 'out')
+OUT_PREV = os.path.join(ROOT, 'agent', 'tasks', 'maps')
+
+import m_mall, m_furniture, m_road, m_office, m_staffroom, preview
+from PIL import Image, ImageDraw, ImageFont
+
+MODS = [('mall', m_mall), ('furniture', m_furniture), ('road', m_road), ('office', m_office), ('staffroom', m_staffroom)]
+
+# 街の配置: 道路を背骨に、北側に mall・office、南側（180°回して入口を道路へ向ける）に furniture・staffroom。
+# (名前, 回転(90°時計回りの回数), 左上のx, 左上のz)  ※街座標: 道路の左上が (0,0)、x=東, z=南
+TOWN = [('road', 0, 0, 0), ('mall', 0, 0, -72), ('office', 0, 100, -40), ('furniture', 2, 0, 40), ('staffroom', 2, 80, 40)]
+TOWN_CUT = {'road': 11, 'mall': 12, 'furniture': 8, 'office': 5, 'staffroom': 5}   # 街の俯瞰図は屋根を外して中身を見せる
+SHEETS = {
+    'mall': ([('floor 1 (y 0-5)', 0, 5), ('floor 2 (y 7-12, atrium shows floor 1 darker)', 7, 12)], 12, 4, 6),
+    'furniture': ([('floor (route arrows / model rooms / sofas / warehouse)', 0, 8)], 8, 5, 8),
+    'road': ([('street (roofs and signs)', 0, 11), ('street (roofs removed)', 0, 4)], 4, 3, 5),
+    'office': ([('floor', 0, 5)], 5, 5, 8),
+    'staffroom': ([('floor', 0, 5)], 5, 5, 8),
+}
+
+
+def rot_cell(k, x, z):
+    for _ in range(k % 4):
+        x, z = -z - 1, x
+    return x, z
+
+
+def main():
+    os.makedirs(OUT_RES, exist_ok=True); os.makedirs(OUT_MAN, exist_ok=True); os.makedirs(OUT_PREV, exist_ok=True)
+    maps = {}
+    manifest = {}
+    for name, mod in MODS:
+        m = mod.build()
+        moved = m.snap_markers()
+        if moved:
+            print('  %s: %d 件のマーカーを立てる場所へずらした' % (name, moved))
+        m.markers.append(('bounds', '', [0, 0, 0, m.W - 1, m.H - 1, m.D - 1]))
+        runs = m.write(os.path.join(OUT_RES, name + '.mwmap'))
+        man = m.manifest(); man['runs'] = runs
+        manifest[name] = man
+        maps[name] = m
+        fl, iso, S, sc = SHEETS[name]
+        preview.sheet(m, fl, iso, os.path.join(OUT_PREV, 'preview_%s.png' % name), S=S, scale=sc, title='%s  (%dx%dx%d)' % (name, m.W, m.D, m.H))
+        print('%-10s %3dx%3dx%2d  blocks=%6d  palette=%3d  markers=%s' % (name, m.W, m.D, m.H, man['nonair'], man['palette'], man['markers']))
+    # ---- 街 ----
+    lines = ['# town: 道路を背骨に両側へ建物を並べる。item <map> <回転> <offX> <offZ>',
+             '# 街座標のセル = rotCell(回転, ローカルセル) + (offX, offZ)。回転は90度時計回りの回数。',
+             'anchor road']
+    for name, k, tx, tz in TOWN:
+        m = maps[name]
+        # 回転後の左上が (tx,tz) になる平行移動
+        xs = [rot_cell(k, x, z)[0] for x in (0, m.W - 1) for z in (0, m.D - 1)]
+        zs = [rot_cell(k, x, z)[1] for x in (0, m.W - 1) for z in (0, m.D - 1)]
+        offx, offz = tx - min(xs), tz - min(zs)
+        lines.append('item %s %d %d %d' % (name, k, offx, offz))
+    open(os.path.join(OUT_RES, 'town.txt'), 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+    # ---- 街の俯瞰プレビュー ----
+    sc = 4
+    minx, minz, maxx, maxz = 0, -72, 160, 96
+    img = Image.new('RGB', ((maxx - minx) * sc, (maxz - minz) * sc), (30, 30, 36))
+    for name, k, tx, tz in TOWN:
+        m = maps[name]
+        t = preview.top_view(m, 0, TOWN_CUT[name], sc)
+        if k == 2:
+            t = t.rotate(180)
+        img.paste(t, ((tx - minx) * sc, (tz - minz) * sc))
+    d = ImageDraw.Draw(img)
+    f = ImageFont.load_default()
+    for name, k, tx, tz in TOWN:
+        d.text(((tx - minx) * sc + 6, (tz - minz) * sc + 6), name, fill=(255, 255, 0), font=f)
+    sheet = Image.new('RGB', (img.width + 20, img.height + 40), (24, 24, 30))
+    ImageDraw.Draw(sheet).text((10, 10), 'town  (160 x 168): road in the middle, mall/office north, furniture/staffroom south', fill=(255, 235, 90), font=f)
+    sheet.paste(img, (10, 30))
+    sheet.save(os.path.join(OUT_PREV, 'preview_town.png'))
+    # Java テスト用の単純な行形式（key value）
+    ml = []
+    for name, man in manifest.items():
+        ml.append('%s size %d %d %d' % (name, man['w'], man['h'], man['d']))
+        ml.append('%s palette %d' % (name, man['palette']))
+        ml.append('%s nonair %d' % (name, man['nonair']))
+        for k, v in sorted(man['markers'].items()):
+            ml.append('%s marker %s %d' % (name, k, v))
+        for k, v in sorted(man['npc_roles'].items()):
+            ml.append('%s role %s %d' % (name, k, v))
+        for k, v in sorted(man['blocks'].items()):
+            ml.append('%s block %s %d' % (name, k, v))
+    open(os.path.join(OUT_MAN, 'manifest.txt'), 'w', encoding='utf-8').write('\n'.join(ml) + '\n')
+    json.dump(manifest, open(os.path.join(OUT_MAN, 'manifest.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1, sort_keys=True)
+    print('town.txt:', *lines[3:], sep='\n  ')
+
+
+if __name__ == '__main__':
+    main()

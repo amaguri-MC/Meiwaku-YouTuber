@@ -1,0 +1,16 @@
+{
+	"variants": {
+		"inflated=true,lowered=false": {
+			"model": "meiwaku:block/whoopee_cushion"
+		},
+		"inflated=false,lowered=false": {
+			"model": "meiwaku:block/whoopee_cushion_flat"
+		},
+		"inflated=true,lowered=true": {
+			"model": "meiwaku:block/whoopee_cushion_low"
+		},
+		"inflated=false,lowered=true": {
+			"model": "meiwaku:block/whoopee_cushion_flat_low"
+		}
+	}
+}

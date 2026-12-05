@@ -1,0 +1,12 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"minecraft:yellow_dye",
+		"minecraft:paper"
+	],
+	"result": {
+		"id": "meiwaku:banana_peel",
+		"count": 1
+	}
+}

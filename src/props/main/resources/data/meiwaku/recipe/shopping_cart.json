@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"I  ",
+		"III",
+		"N N"
+	],
+	"key": {
+		"I": "minecraft:iron_ingot",
+		"N": "minecraft:iron_nugget"
+	},
+	"result": {
+		"id": "meiwaku:shopping_cart",
+		"count": 1
+	}
+}

@@ -1,0 +1,8 @@
+# town: 道路を背骨に両側へ建物を並べる。item <map> <回転> <offX> <offZ>
+# 街座標のセル = rotCell(回転, ローカルセル) + (offX, offZ)。回転は90度時計回りの回数。
+anchor road
+item road 0 0 0
+item mall 0 0 -72
+item office 0 100 -40
+item furniture 2 72 96
+item staffroom 2 128 76

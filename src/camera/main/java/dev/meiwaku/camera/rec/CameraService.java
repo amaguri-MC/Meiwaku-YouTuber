@@ -1,0 +1,293 @@
+package dev.meiwaku.camera.rec;
+
+import dev.meiwaku.camera.CameraItems;
+import dev.meiwaku.camera.SdCardItem;
+import dev.meiwaku.camera.TimeFmt;
+import dev.meiwaku.camera.net.RecStatePayload;
+import dev.meiwaku.camera.net.SelfiePayload;
+import dev.meiwaku.core.Meiwaku;
+import dev.meiwaku.core.MeiwakuComponents;
+import dev.meiwaku.core.prank.PrankEvent;
+import dev.meiwaku.core.prank.PrankEvents;
+import dev.meiwaku.core.prank.PrankType;
+import dev.meiwaku.core.replay.Recording;
+import dev.meiwaku.core.replay.RecordingStore;
+import dev.meiwaku.core.voice.VoiceHub;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Queue;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+/** 録画の司令塔（サーバースレッド専用。声だけは音声スレッドから {@link #MIC} 経由で受ける）。 */
+public final class CameraService {
+	public enum StopReason { MANUAL, FULL, DEATH, LOGOUT, DROPPED, DIMENSION, SERVER_STOP }
+
+	/** 音声スレッドから受けた声の1フレーム。 */
+	record MicFrame(UUID speaker, byte[] opus, boolean whispering) {}
+
+	/** 録画者（UUID）→ 録画。挿入順。 */
+	private static final Map<UUID, ClipRecorder> RECORDERS = new LinkedHashMap<>();
+	/** 自撮りの状態（クライアントから受けた値）。 */
+	private static final Set<UUID> SELFIE = new HashSet<>();
+	private static final Map<UUID, Integer> LAST_TOGGLE = new HashMap<>();
+	private static final Queue<MicFrame> MIC = new ConcurrentLinkedQueue<>();
+	private static final AtomicInteger MIC_SIZE = new AtomicInteger();
+	private static final int MIC_QUEUE_MAX = 6000;
+	/** 録画中の人数（Mixin など別スレッドから軽く見るための値）。 */
+	private static volatile int activeCount;
+
+	public static void init() {
+		PayloadTypeRegistry.serverboundPlay().register(SelfiePayload.TYPE, SelfiePayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(RecStatePayload.TYPE, RecStatePayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(SelfiePayload.TYPE, (payload, context) -> {
+			ServerPlayer p = context.player();
+			if (payload.on()) SELFIE.add(p.getUUID());
+			else SELFIE.remove(p.getUUID());
+		});
+
+		ServerTickEvents.END_SERVER_TICK.register(CameraService::tick);
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			UUID id = handler.getPlayer().getUUID();
+			stop(id, StopReason.LOGOUT);
+			SELFIE.remove(id);
+			LAST_TOGGLE.remove(id);
+		});
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			for (UUID id : new ArrayList<>(RECORDERS.keySet())) stop(id, StopReason.SERVER_STOP);
+		});
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			RECORDERS.clear();
+			SELFIE.clear();
+			LAST_TOGGLE.clear();
+			MIC.clear();
+			MIC_SIZE.set(0);
+			activeCount = 0;
+		});
+
+		ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> onChat(sender, message.signedContent()));
+		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+			if (taken > 0.0F && !entity.isDeadOrDying() && entity instanceof ServerPlayer p && RECORDERS.containsKey(p.getUUID())) {
+				float intensity = Math.max(0.5F, Math.min(3.0F, taken / 4.0F));
+				PrankEvents.fire(new PrankEvent(p.level(), PrankType.PLAYER_HURT, p.position().add(0.0, 1.0, 0.0), p.getUUID(), null, intensity, ""));
+			}
+		});
+		// 死ぬ直前（持ち物が落ちる前）に撮れ高を記録して録画を止める
+		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, damage) -> {
+			if (entity instanceof ServerPlayer p && RECORDERS.containsKey(p.getUUID())) {
+				PrankEvents.fire(PrankEvent.of(p.level(), PrankType.PLAYER_DEATH, p.position().add(0.0, 1.0, 0.0), p.getUUID()));
+				stop(p.getUUID(), StopReason.DEATH);
+			}
+			return true;
+		});
+		PrankEvents.register(CameraService::onPrank);
+		VoiceHub.onMic((speaker, opus, whispering) -> {
+			if (activeCount == 0 || MIC_SIZE.get() >= MIC_QUEUE_MAX) return; // 音声スレッド。MC の状態には触らない
+			MIC.add(new MicFrame(speaker, opus.clone(), whispering));
+			MIC_SIZE.incrementAndGet();
+		});
+	}
+
+	// ---- 状態の問い合わせ ----
+
+	public static boolean isRecording(ServerPlayer p) { return RECORDERS.containsKey(p.getUUID()); }
+
+	/** 録画が1つでも動いているか（Mixin の足切り用）。 */
+	public static boolean active() { return activeCount > 0; }
+
+	static boolean selfieOn(UUID id) { return SELFIE.contains(id); }
+
+	// ---- 開始／停止 ----
+
+	/** カメラの右クリック。録画中なら停止、そうでなければ開始。 */
+	public static void toggle(ServerPlayer p) {
+		int now = p.level().getServer().getTickCount();
+		Integer last = LAST_TOGGLE.get(p.getUUID());
+		if (last != null && now - last < 8) return; // 押しっぱなしの連打よけ
+		LAST_TOGGLE.put(p.getUUID(), now);
+		if (RECORDERS.containsKey(p.getUUID())) stop(p.getUUID(), StopReason.MANUAL);
+		else start(p);
+	}
+
+	private static void start(ServerPlayer p) {
+		ItemStack sd = null;
+		boolean anySd = false;
+		for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+			ItemStack s = p.getInventory().getItem(i);
+			if (s.getItem() != CameraItems.SD_CARD) continue;
+			anySd = true;
+			if (SdCardItem.remaining(s) > 0) { sd = s; break; }
+		}
+		if (sd == null) {
+			shout(p, Component.translatable(anySd ? "meiwaku.camera.sd_full_title" : "meiwaku.camera.no_sd_title"),
+				Component.translatable(anySd ? "meiwaku.camera.sd_full_sub" : "meiwaku.camera.no_sd_sub"));
+			playSound(p, CameraItems.SD_FULL);
+			return;
+		}
+		ClipRecorder r = new ClipRecorder(p, sd);
+		RECORDERS.put(p.getUUID(), r);
+		activeCount = RECORDERS.size();
+		r.sendState(true);
+		playSound(p, CameraItems.REC_START);
+		p.sendOverlayMessage(Component.translatable("meiwaku.camera.rec_started").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+	}
+
+	static void stop(UUID id, StopReason reason) {
+		ClipRecorder r = RECORDERS.remove(id);
+		activeCount = RECORDERS.size();
+		if (r == null) return;
+		finish(r, reason);
+	}
+
+	private static void finish(ClipRecorder r, StopReason reason) {
+		ServerPlayer p = r.player;
+		MinecraftServer server = r.level.getServer();
+		r.sendState(false);
+		Recording rec = r.rec;
+		rec.durationTicks = r.tick;
+		boolean saved = false;
+		if (rec.durationTicks >= 10) {
+			ItemStack sd = findSd(p, r);
+			if (sd != null) {
+				List<UUID> clips = new ArrayList<>(sd.getOrDefault(MeiwakuComponents.CLIPS, List.of()));
+				clips.add(rec.id);
+				sd.set(MeiwakuComponents.CLIPS, List.copyOf(clips));
+				sd.set(MeiwakuComponents.USED_TICKS, SdCardItem.used(sd) + rec.durationTicks);
+				var future = RecordingStore.save(server, rec);
+				if (reason == StopReason.SERVER_STOP) future.join(); // 終了処理中は保存を待つ
+				saved = true;
+			} else {
+				Meiwaku.LOG.warn("録画 {} の保存先 SD が見つからず破棄した", rec.id);
+			}
+		}
+		if (reason == StopReason.LOGOUT || reason == StopReason.SERVER_STOP) return;
+		SoundEvent snd = reason == StopReason.FULL ? CameraItems.SD_FULL : CameraItems.REC_STOP;
+		playSound(p, snd);
+		if (reason == StopReason.DEATH) return;
+		String time = TimeFmt.mmss(rec.durationTicks);
+		String text = switch (reason) {
+			case FULL -> "SDカードがいっぱい！録画を止めた";
+			case DROPPED -> "カメラを手放したので録画を止めた";
+			case DIMENSION -> "ディメンション移動で録画を止めた";
+			default -> "録画を保存した";
+		};
+		p.sendOverlayMessage(Component.literal(saved ? text + "（" + time + "）" : "録画できなかった（SDカードが無い）")
+			.withStyle(saved ? ChatFormatting.YELLOW : ChatFormatting.RED));
+	}
+
+	/** 録画の保存先 SD。開始時の SD がまだ持ち物にあればそれ、無ければ入る SD を探す。 */
+	private static ItemStack findSd(ServerPlayer p, ClipRecorder r) {
+		ItemStack fallback = null;
+		for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+			ItemStack s = p.getInventory().getItem(i);
+			if (s == r.sd) return s;
+			if (fallback == null && s.getItem() == CameraItems.SD_CARD && SdCardItem.remaining(s) >= r.rec.durationTicks) fallback = s;
+		}
+		return fallback;
+	}
+
+	/** 大きなタイトルで知らせる。 */
+	private static void shout(ServerPlayer p, Component title, Component subtitle) {
+		p.connection.send(new ClientboundSetTitlesAnimationPacket(2, 40, 10));
+		p.connection.send(new ClientboundSetSubtitleTextPacket(subtitle));
+		p.connection.send(new ClientboundSetTitleTextPacket(title.copy().withStyle(ChatFormatting.RED, ChatFormatting.BOLD)));
+	}
+
+	private static void playSound(ServerPlayer p, SoundEvent sound) {
+		p.level().playSound(null, p.getX(), p.getY(), p.getZ(), sound, SoundSource.PLAYERS, 1.0F, 1.0F);
+	}
+
+	// ---- 毎 tick ----
+
+	private static void tick(MinecraftServer server) {
+		if (RECORDERS.isEmpty()) {
+			if (MIC_SIZE.get() > 0) { MIC.clear(); MIC_SIZE.set(0); }
+			return;
+		}
+		List<MicFrame> frames = new ArrayList<>();
+		MicFrame f;
+		while ((f = MIC.poll()) != null) { MIC_SIZE.decrementAndGet(); frames.add(f); }
+		for (ClipRecorder r : new ArrayList<>(RECORDERS.values())) {
+			// 声は tick の頭で（カメラ位置は前 tick の値）格納してから 1 tick 進める
+			for (MicFrame m : frames) {
+				ServerPlayer speaker = server.getPlayerList().getPlayer(m.speaker());
+				if (speaker != null) r.addVoice(m, speaker);
+			}
+			StopReason reason = r.tick();
+			if (reason != null) stop(r.player.getUUID(), reason);
+		}
+	}
+
+	// ---- 別の仕組みからの入口 ----
+
+	private static void onChat(ServerPlayer sender, String text) {
+		for (ClipRecorder r : RECORDERS.values()) {
+			if (sender.level() != r.level) continue;
+			if (sender.position().distanceToSqr(r.player.position()) > ClipRecorder.EVENT_RANGE * ClipRecorder.EVENT_RANGE) continue;
+			r.addChat(sender, text);
+		}
+	}
+
+	private static void onPrank(PrankEvent e) {
+		for (ClipRecorder r : new ArrayList<>(RECORDERS.values())) {
+			if (e.level() == r.level) r.addPrank(e);
+		}
+	}
+
+	/** Mixin（ServerLevel の音）から。サーバースレッドで呼ばれたものだけ記録。 */
+	public static void onSound(ServerLevel level, double x, double y, double z, String soundId, float volume, float pitch) {
+		if (RECORDERS.isEmpty() || !level.getServer().isSameThread()) return;
+		if (soundId.equals("meiwaku:camera.rec_start") || soundId.equals("meiwaku:camera.rec_stop") || soundId.equals("meiwaku:camera.sd_full")) return; // カメラ自身のピッ音は撮らない（ドローンの音は撮る）
+		double lim = ClipRecorder.EVENT_RANGE * ClipRecorder.EVENT_RANGE;
+		for (ClipRecorder r : RECORDERS.values()) {
+			if (r.level != level) continue;
+			if (r.camPos.distanceToSqr(x, y, z) > lim) continue;
+			r.addSound(soundId, x, y, z, volume, pitch);
+		}
+	}
+
+	/** Mixin（Level#setBlock）から。サーバースレッドで呼ばれたものだけ記録。 */
+	public static void onBlock(ServerLevel level, BlockPos pos, BlockState oldState, BlockState newState) {
+		if (RECORDERS.isEmpty() || !level.getServer().isSameThread()) return;
+		double lim = ClipRecorder.EVENT_RANGE * ClipRecorder.EVENT_RANGE;
+		String oldStr = null, newStr = null;
+		for (ClipRecorder r : RECORDERS.values()) {
+			if (r.level != level || r.rec.blocks.size() >= ClipRecorder.MAX_BLOCK_CHANGES) continue;
+			Vec3 c = r.camPos;
+			double dx = pos.getX() + 0.5 - c.x, dy = pos.getY() + 0.5 - c.y, dz = pos.getZ() + 0.5 - c.z;
+			if (dx * dx + dy * dy + dz * dz > lim) continue;
+			if (oldStr == null) { oldStr = BlockStateParser.serialize(oldState); newStr = BlockStateParser.serialize(newState); }
+			r.rec.blocks.add(new Recording.BlockChange(r.tick, pos.getX(), pos.getY(), pos.getZ(), oldStr, newStr));
+		}
+	}
+
+	private CameraService() {}
+}

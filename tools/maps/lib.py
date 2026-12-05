@@ -1,0 +1,271 @@
+"""街マップ用の共通ライブラリ（決定的生成）。
+ローカル座標: x=東, y=上, z=南。y=0 は地面/床の表面ブロック層。入口は z が大きい側（南）。
+"""
+import gzip, io, random, struct
+
+DIRS = ['north', 'east', 'south', 'west']
+OPP = {'north': 'south', 'south': 'north', 'east': 'west', 'west': 'east'}
+VEC = {'north': (0, -1), 'south': (0, 1), 'east': (1, 0), 'west': (-1, 0)}
+
+# ---- 小道具ブロックの代わりのバニラ（props が無いとき） ----
+def _fb(name, pr):
+    f = pr.get('facing', 'north')
+    if name == 'product_shelf':
+        return 'minecraft:bookshelf'
+    if name in ('chair', 'school_chair'):
+        # チェアの facing は「座った人が向く向き」。階段の facing は上り方向（背もたれ側）なので逆にする
+        return 'minecraft:%s[facing=%s,half=bottom]' % ('oak_stairs' if name == 'chair' else 'birch_stairs', OPP[f])
+    if name == 'office_chair':
+        return 'minecraft:polished_blackstone_stairs[facing=%s,half=bottom]' % OPP[f]
+    if name == 'sofa':
+        return 'minecraft:crimson_stairs[facing=%s,half=bottom]' % OPP[f]
+    if name == 'office_desk':
+        return 'minecraft:birch_slab[type=top]'
+    if name == 'teacher_desk':
+        return 'minecraft:spruce_slab[type=top]'
+    if name == 'cash_register':
+        return 'minecraft:lectern[facing=%s]' % f
+    if name == 'copy_machine':
+        return 'minecraft:iron_block'
+    if name == 'cola_bottle':
+        return 'minecraft:red_candle'
+    if name == 'whoopee_cushion':
+        return 'minecraft:pink_carpet'
+    return 'minecraft:stone'
+
+
+def sp(state_name, **props):
+    """バニラのブロック状態文字列。"""
+    n = state_name if ':' in state_name else 'minecraft:' + state_name
+    if props:
+        n += '[' + ','.join('%s=%s' % (k, str(v).lower() if isinstance(v, bool) else v) for k, v in sorted(props.items())) + ']'
+    return n
+
+
+def P(name, **props):
+    """meiwaku の小道具ブロック（状態, 代わりのバニラ）。"""
+    return (sp('meiwaku:' + name, **props), _fb(name, props))
+
+
+AIR = 'minecraft:air'
+
+
+class Map:
+    def __init__(self, name, W, H, D):
+        self.name, self.W, self.H, self.D = name, W, H, D
+        self.cells = [0] * (W * H * D)
+        self.pal = [(AIR, '')]
+        self.pidx = {(AIR, ''): 0}
+        self.markers = []   # (type, str, [ints])
+        self.anchor = (W // 2, 1, D - 1)
+        self.rng = random.Random(name)
+
+    # ---- パレット ----
+    def pid(self, spec):
+        if isinstance(spec, tuple):
+            key = spec
+        else:
+            key = (spec, '')
+        if key not in self.pidx:
+            self.pidx[key] = len(self.pal)
+            self.pal.append(key)
+        return self.pidx[key]
+
+    def put(self, x, y, z, b):
+        if 0 <= x < self.W and 0 <= y < self.H and 0 <= z < self.D:
+            self.cells[(y * self.D + z) * self.W + x] = self.pid(b)
+
+    def get(self, x, y, z):
+        if 0 <= x < self.W and 0 <= y < self.H and 0 <= z < self.D:
+            return self.pal[self.cells[(y * self.D + z) * self.W + x]][0]
+        return AIR
+
+    def fill(self, x0, y0, z0, x1, y1, z1, b):
+        if x0 > x1: x0, x1 = x1, x0
+        if y0 > y1: y0, y1 = y1, y0
+        if z0 > z1: z0, z1 = z1, z0
+        i = self.pid(b)
+        for y in range(max(0, y0), min(self.H - 1, y1) + 1):
+            for z in range(max(0, z0), min(self.D - 1, z1) + 1):
+                base = (y * self.D + z) * self.W
+                for x in range(max(0, x0), min(self.W - 1, x1) + 1):
+                    self.cells[base + x] = i
+
+    def clear(self, x0, y0, z0, x1, y1, z1):
+        self.fill(x0, y0, z0, x1, y1, z1, AIR)
+
+    def ring(self, x0, z0, x1, z1, y0, y1, b):
+        """外周の壁（中は触らない）。"""
+        self.fill(x0, y0, z0, x1, y1, z0, b)
+        self.fill(x0, y0, z1, x1, y1, z1, b)
+        self.fill(x0, y0, z0, x0, y1, z1, b)
+        self.fill(x1, y0, z0, x1, y1, z1, b)
+
+    def checker(self, y, x0, z0, x1, z1, b1, b2, s=1):
+        for z in range(z0, z1 + 1):
+            for x in range(x0, x1 + 1):
+                self.put(x, y, z, b1 if ((x // s) + (z // s)) % 2 == 0 else b2)
+
+    def scatter(self, y, x0, z0, x1, z1, choices):
+        for z in range(z0, z1 + 1):
+            for x in range(x0, x1 + 1):
+                self.put(x, y, z, self.rng.choice(choices))
+
+    # ---- マーカー ----
+    def npc(self, role, x, y, z, r):
+        self.markers.append(('npc', role, [x, y, z, r]))
+
+    def cart(self, x, y, z):
+        self.markers.append(('cart', '', [x, y, z]))
+
+    def lane(self, color, pts):
+        v = [color]
+        for p in pts:
+            v += list(p)
+        self.markers.append(('car_lane', '', v))
+
+    def exit(self, x, y, z):
+        self.markers.append(('exit', '', [x, y, z]))
+
+    def spawn(self, x, y, z):
+        self.markers.append(('spawn', '', [x, y, z]))
+
+    # ---- 文字（5x5） ----
+    def text(self, s, x, y, z, b, view='S', gap=1):
+        """y は文字の最下段。view = 読む人がいる側(S/N/E/W)。x,z は読み始め（左端）のセル。"""
+        c = 0
+        for ch in s:
+            g = FONT.get(ch)
+            if g is None:
+                c += 3
+                continue
+            for r, row in enumerate(g):
+                for k, v in enumerate(row):
+                    if v == '#':
+                        cc = c + k
+                        yy = y + (4 - r)
+                        if view == 'S': self.put(x + cc, yy, z, b)
+                        elif view == 'N': self.put(x - cc, yy, z, b)
+                        elif view == 'E': self.put(x, yy, z - cc, b)
+                        else: self.put(x, yy, z + cc, b)
+            c += 5 + gap
+        return c - gap
+
+    @staticmethod
+    def text_width(s, gap=1):
+        return sum((5 if ch in FONT else 2) + gap for ch in s) - gap
+
+    # ---- マーカーの足場チェック ----
+    SEATS = ('meiwaku:chair', 'meiwaku:office_chair', 'meiwaku:sofa', 'meiwaku:school_chair')
+
+    def _standable(self, x, y, z):
+        here = self.get(x, y, z)
+        ok_here = here == AIR or here.split('[')[0] in self.SEATS
+        return ok_here and self.get(x, y + 1, z) == AIR and self.get(x, y - 1, z) != AIR \
+            and 'water' not in self.get(x, y - 1, z)
+
+    def snap_markers(self, radius=5):
+        """npc / cart が立てない場所（棚の中など）にあれば、近くの立てる場所へずらす。ずらした数を返す。"""
+        moved = 0
+        for i, (t, s, v) in enumerate(self.markers):
+            if t not in ('npc', 'cart'):
+                continue
+            x, y, z = v[0], v[1], v[2]
+            if self._standable(x, y, z):
+                continue
+            best = None
+            for r in range(1, radius + 1):
+                cand = [(x + dx, z + dz) for dx in range(-r, r + 1) for dz in range(-r, r + 1) if max(abs(dx), abs(dz)) == r]
+                cand = [(cx, cz) for cx, cz in cand if self._standable(cx, y, cz)]
+                if cand:
+                    best = min(cand, key=lambda c: (abs(c[0] - x) + abs(c[1] - z), c))
+                    break
+            if best is None:
+                raise ValueError('%s: %s の置き場が無い %s' % (self.name, t, (x, y, z)))
+            nv = list(v); nv[0], nv[2] = best
+            self.markers[i] = (t, s, nv)
+            moved += 1
+        return moved
+
+    # ---- 書き出し ----
+    def nonair(self):
+        return sum(1 for c in self.cells if c)
+
+    def write(self, path):
+        buf = io.BytesIO()
+        def u(s):
+            bs = s.encode('utf-8')
+            buf.write(struct.pack('>H', len(bs)) + bs)
+        buf.write(struct.pack('>iH', 0x4D574D50, 1))
+        u(self.name)
+        buf.write(struct.pack('>iii', self.W, self.H, self.D))
+        buf.write(struct.pack('>iii', *self.anchor))
+        buf.write(struct.pack('>i', len(self.pal)))
+        for st, fb in self.pal:
+            u(st); u(fb)
+        buf.write(struct.pack('>i', len(self.markers)))
+        for t, s, v in self.markers:
+            u(t); u(s)
+            buf.write(struct.pack('>i', len(v)))
+            for n in v:
+                buf.write(struct.pack('>i', n))
+        runs = []
+        prev, n = None, 0
+        for c in self.cells:
+            if c == prev:
+                n += 1
+            else:
+                if prev is not None: runs.append((n, prev))
+                prev, n = c, 1
+        runs.append((n, prev))
+        buf.write(struct.pack('>i', len(runs)))
+        for n, c in runs:
+            buf.write(struct.pack('>iH', n, c))
+        with gzip.GzipFile(path, 'wb', mtime=0) as f:
+            f.write(buf.getvalue())
+        return len(runs)
+
+    def manifest(self):
+        cnt = {}
+        for t, s, v in self.markers:
+            cnt[t] = cnt.get(t, 0) + 1
+        # ブロック種別ごとの数（props の主要なものだけ）
+        blocks = {}
+        for c in self.cells:
+            if c:
+                st = self.pal[c][0]
+                base = st.split('[')[0]
+                blocks[base] = blocks.get(base, 0) + 1
+        return {'name': self.name, 'w': self.W, 'h': self.H, 'd': self.D, 'palette': len(self.pal),
+                'nonair': self.nonair(), 'markers': cnt, 'blocks': blocks,
+                'npc_roles': _roles(self.markers)}
+
+
+def _roles(markers):
+    r = {}
+    for t, s, v in markers:
+        if t == 'npc':
+            r[s] = r.get(s, 0) + 1
+    return r
+
+
+_G = {
+ 'A': [" ### ", "#   #", "#####", "#   #", "#   #"], 'B': ["#### ", "#   #", "#### ", "#   #", "#### "],
+ 'C': [" ####", "#    ", "#    ", "#    ", " ####"], 'D': ["#### ", "#   #", "#   #", "#   #", "#### "],
+ 'E': ["#####", "#    ", "#### ", "#    ", "#####"], 'F': ["#####", "#    ", "#### ", "#    ", "#    "],
+ 'G': [" ####", "#    ", "# ###", "#   #", " ####"], 'H': ["#   #", "#   #", "#####", "#   #", "#   #"],
+ 'I': ["#####", "  #  ", "  #  ", "  #  ", "#####"], 'J': ["  ###", "   # ", "   # ", "#  # ", " ##  "],
+ 'K': ["#   #", "#  # ", "###  ", "#  # ", "#   #"], 'L': ["#    ", "#    ", "#    ", "#    ", "#####"],
+ 'M': ["#   #", "## ##", "# # #", "#   #", "#   #"], 'N': ["#   #", "##  #", "# # #", "#  ##", "#   #"],
+ 'O': [" ### ", "#   #", "#   #", "#   #", " ### "], 'P': ["#### ", "#   #", "#### ", "#    ", "#    "],
+ 'R': ["#### ", "#   #", "#### ", "#  # ", "#   #"], 'S': [" ####", "#    ", " ### ", "    #", "#### "],
+ 'T': ["#####", "  #  ", "  #  ", "  #  ", "  #  "], 'U': ["#   #", "#   #", "#   #", "#   #", " ### "],
+ 'V': ["#   #", "#   #", "#   #", " # # ", "  #  "], 'W': ["#   #", "#   #", "# # #", "## ##", "#   #"],
+ 'X': ["#   #", " # # ", "  #  ", " # # ", "#   #"], 'Y': ["#   #", " # # ", "  #  ", "  #  ", "  #  "],
+ 'Z': ["#####", "   # ", "  #  ", " #   ", "#####"], '!': ["  #  ", "  #  ", "  #  ", "     ", "  #  "],
+ '1': ["  #  ", " ##  ", "  #  ", "  #  ", " ### "], '2': [" ### ", "#   #", "  ## ", " #   ", "#####"],
+ '3': ["#### ", "    #", " ### ", "    #", "#### "], '4': ["#  # ", "#  # ", "#####", "   # ", "   # "],
+ '5': ["#####", "#    ", "#### ", "    #", "#### "], '6': [" ### ", "#    ", "#### ", "#   #", " ### "],
+ '-': ["     ", "     ", "#####", "     ", "     "], ' ': ["  ", "  ", "  ", "  ", "  "],
+}
+FONT = _G

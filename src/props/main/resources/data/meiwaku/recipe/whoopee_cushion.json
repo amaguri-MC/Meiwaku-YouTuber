@@ -1,0 +1,13 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"minecraft:leather",
+		"minecraft:leather",
+		"minecraft:bone_meal"
+	],
+	"result": {
+		"id": "meiwaku:whoopee_cushion",
+		"count": 1
+	}
+}

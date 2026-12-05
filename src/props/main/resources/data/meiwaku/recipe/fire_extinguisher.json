@@ -1,0 +1,18 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		" N ",
+		"IRI",
+		"III"
+	],
+	"key": {
+		"N": "minecraft:iron_nugget",
+		"I": "minecraft:iron_ingot",
+		"R": "minecraft:red_dye"
+	},
+	"result": {
+		"id": "meiwaku:fire_extinguisher",
+		"count": 1
+	}
+}

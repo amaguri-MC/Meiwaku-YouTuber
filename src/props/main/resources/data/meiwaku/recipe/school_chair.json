@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"P  ",
+		"PPP",
+		"N N"
+	],
+	"key": {
+		"P": "#minecraft:planks",
+		"N": "minecraft:iron_nugget"
+	},
+	"result": {
+		"id": "meiwaku:school_chair",
+		"count": 1
+	}
+}

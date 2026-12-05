@@ -1,0 +1,18 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"P": "minecraft:glass_pane",
+		"I": "minecraft:iron_ingot",
+		"R": "minecraft:redstone",
+		"B": "minecraft:stone_button"
+	},
+	"pattern": [
+		"PPP",
+		"IRI",
+		"BBB"
+	],
+	"result": {
+		"id": "meiwaku:upload_pc"
+	}
+}
