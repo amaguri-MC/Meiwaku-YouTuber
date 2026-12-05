@@ -10,9 +10,10 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
-/** /meiwaku map list | build &lt;mall|furniture|road|office|staffroom&gt; | town （OP） */
+/** /meiwaku map list | build &lt;mall|furniture|road|office|staffroom|convenience|family_restaurant|library|school|station|park|arcade|cinema&gt; | town （OP） */
 final class MapsCommands {
-	static final List<String> NAMES = List.of("mall", "furniture", "road", "office", "staffroom");
+	static final List<String> NAMES = List.of("mall", "furniture", "road", "office", "staffroom",
+		"convenience", "family_restaurant", "library", "school", "station", "park", "arcade", "cinema");
 
 	static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		LiteralArgumentBuilder<CommandSourceStack> build = Commands.literal("build");

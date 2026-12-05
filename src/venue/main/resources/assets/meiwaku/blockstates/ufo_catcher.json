@@ -1,0 +1,100 @@
+{
+	"variants": {
+		"crane=0,facing=north,upper=false": {
+			"model": "meiwaku:block/ufo_catcher_lower",
+			"y": 0
+		},
+		"crane=0,facing=north,upper=true": {
+			"model": "meiwaku:block/ufo_catcher_upper_0",
+			"y": 0
+		},
+		"crane=1,facing=north,upper=false": {
+			"model": "meiwaku:block/ufo_catcher_lower",
+			"y": 0
+		},
+		"crane=1,facing=north,upper=true": {
+			"model": "meiwaku:block/ufo_catcher_upper_1",
+			"y": 0
+		},
+		"crane=2,facing=north,upper=false": {
+			"model": "meiwaku:block/ufo_catcher_lower",
+			"y": 0
+		},
+		"crane=2,facing=north,upper=true": {
+			"model": "meiwaku:block/ufo_catcher_upper_2",
+			"y": 0
+		},
+		"crane=0,facing=east,upper=false": {
+			"model": "meiwaku:block/ufo_catcher_lower",
+			"y": 90
+		},
+		"crane=0,facing=east,upper=true": {
+			"model": "meiwaku:block/ufo_catcher_upper_0",
+			"y": 90
+		},
+		"crane=1,facing=east,upper=false": {
+			"model": "meiwaku:block/ufo_catcher_lower",
+			"y": 90
+		},
+		"crane=1,facing=east,upper=true": {
+			"model": "meiwaku:block/ufo_catcher_upper_1",
+			"y": 90
+		},
+		"crane=2,facing=east,upper=false": {
+			"model": "meiwaku:block/ufo_catcher_lower",
+			"y": 90
+		},
+		"crane=2,facing=east,upper=true": {
+			"model": "meiwaku:block/ufo_catcher_upper_2",
+			"y": 90
+		},
+		"crane=0,facing=south,upper=false": {
+			"model": "meiwaku:block/ufo_catcher_lower",
+			"y": 180
+		},
+		"crane=0,facing=south,upper=true": {
+			"model": "meiwaku:block/ufo_catcher_upper_0",
+			"y": 180
+		},
+		"crane=1,facing=south,upper=false": {
+			"model": "meiwaku:block/ufo_catcher_lower",
+			"y": 180
+		},
+		"crane=1,facing=south,upper=true": {
+			"model": "meiwaku:block/ufo_catcher_upper_1",
+			"y": 180
+		},
+		"crane=2,facing=south,upper=false": {
+			"model": "meiwaku:block/ufo_catcher_lower",
+			"y": 180
+		},
+		"crane=2,facing=south,upper=true": {
+			"model": "meiwaku:block/ufo_catcher_upper_2",
+			"y": 180
+		},
+		"crane=0,facing=west,upper=false": {
+			"model": "meiwaku:block/ufo_catcher_lower",
+			"y": 270
+		},
+		"crane=0,facing=west,upper=true": {
+			"model": "meiwaku:block/ufo_catcher_upper_0",
+			"y": 270
+		},
+		"crane=1,facing=west,upper=false": {
+			"model": "meiwaku:block/ufo_catcher_lower",
+			"y": 270
+		},
+		"crane=1,facing=west,upper=true": {
+			"model": "meiwaku:block/ufo_catcher_upper_1",
+			"y": 270
+		},
+		"crane=2,facing=west,upper=false": {
+			"model": "meiwaku:block/ufo_catcher_lower",
+			"y": 270
+		},
+		"crane=2,facing=west,upper=true": {
+			"model": "meiwaku:block/ufo_catcher_upper_2",
+			"y": 270
+		}
+	}
+}

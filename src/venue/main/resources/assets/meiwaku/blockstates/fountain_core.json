@@ -1,0 +1,13 @@
+{
+	"variants": {
+		"phase=0": {
+			"model": "meiwaku:block/fountain_core"
+		},
+		"phase=1": {
+			"model": "meiwaku:block/fountain_core_loaded"
+		},
+		"phase=2": {
+			"model": "meiwaku:block/fountain_core_loaded"
+		}
+	}
+}

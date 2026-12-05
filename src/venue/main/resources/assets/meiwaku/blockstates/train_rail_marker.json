@@ -1,0 +1,52 @@
+{
+	"variants": {
+		"index=0": {
+			"model": "meiwaku:block/train_rail_marker"
+		},
+		"index=1": {
+			"model": "meiwaku:block/train_rail_marker"
+		},
+		"index=2": {
+			"model": "meiwaku:block/train_rail_marker"
+		},
+		"index=3": {
+			"model": "meiwaku:block/train_rail_marker"
+		},
+		"index=4": {
+			"model": "meiwaku:block/train_rail_marker"
+		},
+		"index=5": {
+			"model": "meiwaku:block/train_rail_marker"
+		},
+		"index=6": {
+			"model": "meiwaku:block/train_rail_marker"
+		},
+		"index=7": {
+			"model": "meiwaku:block/train_rail_marker"
+		},
+		"index=8": {
+			"model": "meiwaku:block/train_rail_marker"
+		},
+		"index=9": {
+			"model": "meiwaku:block/train_rail_marker"
+		},
+		"index=10": {
+			"model": "meiwaku:block/train_rail_marker"
+		},
+		"index=11": {
+			"model": "meiwaku:block/train_rail_marker"
+		},
+		"index=12": {
+			"model": "meiwaku:block/train_rail_marker"
+		},
+		"index=13": {
+			"model": "meiwaku:block/train_rail_marker"
+		},
+		"index=14": {
+			"model": "meiwaku:block/train_rail_marker"
+		},
+		"index=15": {
+			"model": "meiwaku:block/train_rail_marker"
+		}
+	}
+}

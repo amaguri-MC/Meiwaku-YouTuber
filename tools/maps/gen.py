@@ -16,21 +16,42 @@ OUT_RES = os.path.join(ROOT, 'src', 'maps', 'main', 'resources', 'data', 'meiwak
 OUT_MAN = os.path.join(HERE, 'out')
 OUT_PREV = os.path.join(ROOT, 'agent', 'tasks', 'maps')
 
-import m_mall, m_furniture, m_road, m_office, m_staffroom, preview
+import m_mall, m_furniture, m_road, m_office, m_staffroom, m_venues, preview
 from PIL import Image, ImageDraw, ImageFont
 
-MODS = [('mall', m_mall), ('furniture', m_furniture), ('road', m_road), ('office', m_office), ('staffroom', m_staffroom)]
+class _V:
+    def __init__(self, f): self.build = f
+
+# 街で道路を延長する区間（コマンドでは建てない）。広場の位置は街座標の GAPS から決まる
+MODS = [('mall', m_mall), ('furniture', m_furniture), ('road', m_road), ('office', m_office), ('staffroom', m_staffroom)] + \
+    [(n, _V(f)) for n, f in m_venues.BUILDERS]
+
 
 # 街の配置: 道路を背骨に、北側に mall・office、南側（180°回して入口を道路へ向ける）に furniture・staffroom。
 # (名前, 回転(90°時計回りの回数), 左上のx, 左上のz)  ※街座標: 道路の左上が (0,0)、x=東, z=南
-TOWN = [('road', 0, 0, 0), ('mall', 0, 0, -72), ('office', 0, 100, -40), ('furniture', 2, 0, 40), ('staffroom', 2, 80, 40)]
-TOWN_CUT = {'road': 11, 'mall': 12, 'furniture': 8, 'office': 5, 'staffroom': 5}   # 街の俯瞰図は屋根を外して中身を見せる
+TOWN = [('road', 0, 0, 0), ('road2', 0, 160, 0), ('road3', 0, 320, 0),
+        ('mall', 0, 0, -72), ('office', 0, 100, -40), ('library', 0, 160, -36), ('cinema', 0, 212, -32), ('station', 0, 256, -24), ('arcade', 0, 340, -28),
+        ('furniture', 2, 0, 40), ('staffroom', 2, 80, 40), ('school', 2, 128, 40), ('family_restaurant', 2, 172, 40),
+        ('convenience', 2, 216, 40), ('park', 2, 240, 40)]
+# 道路の広場（街座標のx範囲）。建物の入口（anchor）の左右に幅12
+GAPS_N = [(42, 53), (122, 133), (179, 190), (227, 238), (291, 302), (353, 364)]
+GAPS_S = [(30, 41), (98, 109), (143, 154), (186, 197), (220, 231), (262, 273)]
+TOWN_CUT = {'road': 11, 'road2': 11, 'road3': 11, 'mall': 12, 'furniture': 8, 'office': 5, 'staffroom': 5, 'convenience': 4, 'family_restaurant': 4,
+            'library': 5, 'school': 6, 'station': 13, 'park': 13, 'arcade': 5, 'cinema': 9}   # 街の俯瞰図は屋根を外して中身を見せる
 SHEETS = {
     'mall': ([('floor 1 (y 0-5)', 0, 5), ('floor 2 (y 7-12, atrium shows floor 1 darker)', 7, 12)], 12, 4, 6),
     'furniture': ([('floor (route arrows / model rooms / sofas / warehouse)', 0, 8)], 8, 5, 8),
     'road': ([('street (roofs and signs)', 0, 11), ('street (roofs removed)', 0, 4)], 4, 3, 5),
     'office': ([('floor', 0, 5)], 5, 5, 8),
     'staffroom': ([('floor', 0, 5)], 5, 5, 8),
+    'convenience': ([('floor / parking', 0, 4)], 4, 6, 12),
+    'family_restaurant': ([('floor: booths (sofa+call_button), drink bar, kitchen, registers', 0, 4)], 4, 5, 9),
+    'library': ([('floor: bookshelf maze, reading desks, counter', 0, 5)], 5, 5, 8),
+    'school': ([('floor: gym / classroom / corridor (east opening joins staffroom)', 0, 6)], 6, 5, 8),
+    'station': ([('platforms, rails, train_rail_marker x16 (magenta), concourse', 0, 13)], 13, 4, 8),
+    'park': ([('park (fountain_core in the middle)', 0, 13)], 13, 4, 8),
+    'arcade': ([('floor: ufo_catcher rows, punching, medal', 0, 5)], 5, 5, 8),
+    'cinema': ([('floor: lobby + theater (stepped movie_seat)', 0, 9)], 9, 5, 8),
 }
 
 
@@ -57,6 +78,16 @@ def main():
         fl, iso, S, sc = SHEETS[name]
         preview.sheet(m, fl, iso, os.path.join(OUT_PREV, 'preview_%s.png' % name), S=S, scale=sc, title='%s  (%dx%dx%d)' % (name, m.W, m.D, m.H))
         print('%-10s %3dx%3dx%2d  blocks=%6d  palette=%3d  markers=%s' % (name, m.W, m.D, m.H, man['nonair'], man['palette'], man['markers']))
+    # ---- 道路の延長区間（街専用）----
+    for nm, ox in (('road2', 160), ('road3', 320)):
+        gn = [(a - ox, b - ox) for a, b in GAPS_N if ox <= a and b < ox + 160]
+        gs = [(a - ox, b - ox) for a, b in GAPS_S if ox <= a and b < ox + 160]
+        m = m_road.build(nm, gn, gs)
+        m.markers.append(('bounds', '', [0, 0, 0, m.W - 1, m.H - 1, m.D - 1]))
+        m.snap_markers()
+        runs = m.write(os.path.join(OUT_RES, nm + '.mwmap'))
+        man = m.manifest(); man['runs'] = runs
+        manifest[nm] = man; maps[nm] = m
     # ---- 街 ----
     lines = ['# town: 道路を背骨に両側へ建物を並べる。item <map> <回転> <offX> <offZ>',
              '# 街座標のセル = rotCell(回転, ローカルセル) + (offX, offZ)。回転は90度時計回りの回数。',
@@ -68,10 +99,12 @@ def main():
         zs = [rot_cell(k, x, z)[1] for x in (0, m.W - 1) for z in (0, m.D - 1)]
         offx, offz = tx - min(xs), tz - min(zs)
         lines.append('item %s %d %d %d' % (name, k, offx, offz))
+    for a, b in GAPS_N: lines.append('gap N %d %d' % (a, b))
+    for a, b in GAPS_S: lines.append('gap S %d %d' % (a, b))
     open(os.path.join(OUT_RES, 'town.txt'), 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
     # ---- 街の俯瞰プレビュー ----
-    sc = 4
-    minx, minz, maxx, maxz = 0, -72, 160, 96
+    sc = 3
+    minx, minz, maxx, maxz = 0, -72, 480, 96
     img = Image.new('RGB', ((maxx - minx) * sc, (maxz - minz) * sc), (30, 30, 36))
     for name, k, tx, tz in TOWN:
         m = maps[name]
@@ -84,7 +117,7 @@ def main():
     for name, k, tx, tz in TOWN:
         d.text(((tx - minx) * sc + 6, (tz - minz) * sc + 6), name, fill=(255, 255, 0), font=f)
     sheet = Image.new('RGB', (img.width + 20, img.height + 40), (24, 24, 30))
-    ImageDraw.Draw(sheet).text((10, 10), 'town  (160 x 168): road in the middle, mall/office north, furniture/staffroom south', fill=(255, 235, 90), font=f)
+    ImageDraw.Draw(sheet).text((10, 10), 'town (480 x 168): road in the middle; north: mall office library cinema station arcade; south: furniture staffroom school family_restaurant convenience park', fill=(255, 235, 90), font=f)
     sheet.paste(img, (10, 30))
     sheet.save(os.path.join(OUT_PREV, 'preview_town.png'))
     # Java テスト用の単純な行形式（key value）
@@ -101,7 +134,7 @@ def main():
             ml.append('%s block %s %d' % (name, k, v))
     open(os.path.join(OUT_MAN, 'manifest.txt'), 'w', encoding='utf-8').write('\n'.join(ml) + '\n')
     json.dump(manifest, open(os.path.join(OUT_MAN, 'manifest.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1, sort_keys=True)
-    print('town.txt:', *lines[3:], sep='\n  ')
+    print('town.txt:', len(lines), 'lines')
 
 
 if __name__ == '__main__':

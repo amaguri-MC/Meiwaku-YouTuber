@@ -7,7 +7,7 @@ repositories {
 }
 
 // 担当ごとのフォルダを1つの jar に束ねる（担当: core camera replay channel props npc maps extra）
-def modules = ['camera', 'replay', 'channel', 'props', 'npc', 'maps']
+def modules = ['camera', 'replay', 'channel', 'props', 'npc', 'maps', 'venue']
 sourceSets {
 	main {
 		java.srcDirs = ['src/core/java'] + modules.collect { "src/${it}/main/java" }

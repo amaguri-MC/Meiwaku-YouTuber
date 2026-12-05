@@ -1,0 +1,20 @@
+{
+	"variants": {
+		"facing=north": {
+			"model": "meiwaku:block/punching_machine",
+			"y": 0
+		},
+		"facing=east": {
+			"model": "meiwaku:block/punching_machine",
+			"y": 90
+		},
+		"facing=south": {
+			"model": "meiwaku:block/punching_machine",
+			"y": 180
+		},
+		"facing=west": {
+			"model": "meiwaku:block/punching_machine",
+			"y": 270
+		}
+	}
+}

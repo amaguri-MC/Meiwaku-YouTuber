@@ -18,14 +18,16 @@
 			"dev.meiwaku.channel.ChannelMod",
 			"dev.meiwaku.props.PropsMod",
 			"dev.meiwaku.npc.NpcMod",
-			"dev.meiwaku.maps.MapsMod"
+			"dev.meiwaku.maps.MapsMod",
+			"dev.meiwaku.venue.VenueMod"
 		],
 		"client": [
 			"dev.meiwaku.camera.client.CameraClient",
 			"dev.meiwaku.replay.client.ReplayClient",
 			"dev.meiwaku.channel.client.ChannelClient",
 			"dev.meiwaku.props.client.PropsClient",
-			"dev.meiwaku.npc.client.NpcClient"
+			"dev.meiwaku.npc.client.NpcClient",
+			"dev.meiwaku.venue.client.VenueClient"
 		],
 		"voicechat": [
 			"dev.meiwaku.core.voice.MeiwakuVoicePlugin"
@@ -57,7 +59,12 @@
 			"config": "meiwaku.npc.client.mixins.json",
 			"environment": "client"
 		},
-		"meiwaku.maps.mixins.json"
+		"meiwaku.maps.mixins.json",
+		"meiwaku.venue.mixins.json",
+		{
+			"config": "meiwaku.venue.client.mixins.json",
+			"environment": "client"
+		}
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",

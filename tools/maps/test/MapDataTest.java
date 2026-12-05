@@ -18,13 +18,15 @@ public class MapDataTest {
 		if (!ok) { fails++; System.out.println("FAIL: " + msg); }
 	}
 
-	static final String[] NAMES = {"mall", "furniture", "road", "office", "staffroom"};
+	static final String[] NAMES = {"mall", "furniture", "road", "office", "staffroom", "convenience", "family_restaurant", "library", "school", "station", "park", "arcade", "cinema", "road2", "road3"};
 	static final Set<String> PROPS = Set.of("product_shelf", "chair", "office_chair", "sofa", "school_chair", "office_desk", "teacher_desk",
-		"cash_register", "copy_machine", "cola_bottle", "whoopee_cushion", "banana_peel", "toy_spider");
+		"cash_register", "copy_machine", "cola_bottle", "whoopee_cushion", "banana_peel", "toy_spider",
+		"auto_door", "drink_bar", "call_button", "hot_snack_case", "ufo_catcher", "punching_machine", "medal_pusher", "movie_seat", "movie_screen",
+		"ticket_gate", "vault_box", "gym_mat", "fountain_core", "noise_meter", "train_rail_marker");
 	static final Set<String> FACING_PROPS = Set.of("product_shelf", "chair", "office_chair", "sofa", "school_chair", "office_desk", "teacher_desk",
-		"cash_register", "copy_machine");
+		"cash_register", "copy_machine", "auto_door", "drink_bar", "hot_snack_case", "ufo_catcher", "punching_machine", "medal_pusher", "movie_seat", "movie_screen", "ticket_gate", "noise_meter");
 	static final Set<String> PRODUCTS = Set.of("snack", "drink", "cola", "toy", "toilet_paper", "veggie", "appliance", "empty");
-	static final Set<String> SEATS = Set.of("chair", "office_chair", "sofa", "school_chair");
+	static final Set<String> SEATS = Set.of("chair", "office_chair", "sofa", "school_chair", "movie_seat");
 	static final List<String> DIRS = List.of("north", "east", "south", "west");
 	static final int[][] VEC = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
 	static final Set<String> ROLES = new HashSet<>();
@@ -93,7 +95,7 @@ public class MapDataTest {
 				}
 			}
 			// 椅子っぽいバニラの階段は seats タグ（#minecraft:stairs）に入るので OK。props の椅子は上の SEATS のみ。
-			if (n.equals("mall") || n.equals("furniture") || n.equals("office") || n.equals("staffroom")) check(usesSeat, n + " に椅子が無い");
+			if (Set.of("mall", "furniture", "office", "staffroom", "family_restaurant", "library", "school", "station", "park", "arcade", "cinema").contains(n)) check(usesSeat, n + " に椅子が無い");
 		}
 
 		// ---- 3. 回転：facing と座標が一致して回るか ----
@@ -173,8 +175,8 @@ public class MapDataTest {
 		check(town.anchorMap.equals("road"), "town anchor");
 		Set<String> inTown = new HashSet<>();
 		for (TownData.Item it : town.items) inTown.add(it.map());
-		check(inTown.equals(new HashSet<>(Arrays.asList(NAMES))), "town に5マップ全部ある");
-		int[][] gaps = {{42, 53}, {122, 133}, {30, 41}, {98, 109}};
+		check(inTown.equals(new HashSet<>(Arrays.asList(NAMES))), "town に全マップある");
+		List<int[]> gapsN = town.gapsNorth, gapsS = town.gapsSouth;
 		for (int k = 0; k < 4; k++) {
 			MapData road = maps.get(town.anchorMap);
 			MapData.Xform T = MapData.place(road, k, 200, 70, 300);
@@ -182,12 +184,13 @@ public class MapDataTest {
 				MapData m = maps.get(it.map());
 				MapData.Xform X = it.xform().then(T);
 				// 建物の exit（入口の外）は、道路の広場（北は z=-1、南は z=40 の行）に隣接し、広場のx範囲に収まる
-				if (!it.map().equals("road")) {
+				if (!it.map().startsWith("road")) {
 					MapData.Marker ex = m.markers("exit").get(0);
 					// 街座標（回転前）で判定するため T なしの変換を使う
 					int[] t = it.xform().cell(ex.v()[0], ex.v()[2]);
 					boolean inGap = false;
-					for (int[] g : gaps) if (t[0] >= g[0] && t[0] <= g[1]) inGap = true;
+					boolean north = t[1] == -1;
+					for (int[] g : (north ? gapsN : gapsS)) if (t[0] >= g[0] && t[0] <= g[1]) inGap = true;
 					check(inGap, it.map() + " の入口が道路の広場に合う x=" + t[0]);
 					check(t[1] == -1 || t[1] == 40, it.map() + " の入口が道路に隣接 z=" + t[1]);
 				}
@@ -207,6 +210,33 @@ public class MapDataTest {
 			check(!overlap, "街で重なっている " + town.items.get(i).map() + " と " + town.items.get(j).map());
 		}
 
+		// 駅: train_rail_marker は index 0..15 が線路に沿って並び、7・8 番が駅の中央付近
+		{
+			MapData st = maps.get("station");
+			List<MapData.Marker> tr = st.markers("train_rail");
+			check(tr.size() == 16, "station に train_rail 16個");
+			int[] xs = new int[16];
+			for (MapData.Marker mk : tr) xs[mk.v()[0]] = mk.v()[1];
+			boolean mono = true;
+			for (int i = 1; i < 16; i++) if (xs[i] <= xs[i - 1]) mono = false;
+			check(mono, "train_rail の index が x 方向に増える");
+			check(Math.abs((xs[7] + xs[8]) / 2.0 - (st.w - 1) / 2.0) <= 3, "停止点（7・8番の間）が駅の中央");
+		}
+		// 校舎: school の東の開口と staffroom の西の開口が、街で同じ高さ・同じ位置につながる
+		{
+			TownData.Item sc = null, sf = null;
+			for (TownData.Item it : town.items) { if (it.map().equals("school")) sc = it; if (it.map().equals("staffroom")) sf = it; }
+			MapData msc = maps.get("school"), msf = maps.get("staffroom");
+			int[] a = sc.xform().cell(msc.w - 1, 16), b = sf.xform().cell(0, 24);
+			check(a[1] >= b[1] - 2 && a[1] <= b[1] + 2, "school と staffroom の廊下の z が合う " + a[1] + " vs " + b[1]);
+			check(Math.abs(a[0] - b[0]) <= 2, "school と staffroom が隣り合う " + a[0] + " vs " + b[0]);
+			boolean open = true;
+			for (int z = 14; z <= 18; z++) if (msc.paletteId(msc.w - 1, 1, z) != 0) open = false;
+			check(open, "school の東の壁に開口がある");
+			boolean open2 = true;
+			for (int z = 22; z <= 26; z++) if (msf.paletteId(1, 1, z) != 0) open2 = false;
+			check(open2, "staffroom の西の壁に開口がある");
+		}
 		System.out.println("checks=" + checks + " fails=" + fails);
 		if (fails > 0) System.exit(1);
 	}

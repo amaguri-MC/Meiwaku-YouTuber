@@ -117,6 +117,11 @@ def build():
     for x in range(30, 46):                                                 # 後ろのロッカー
         m.put(x, 1, 20, sp('light_gray_concrete')); m.put(x, 2, 20, sp('light_gray_concrete')); m.put(x, 3, 20, sp('light_blue_concrete'))
     m.put(30, 1, 3, sp('potted_fern')); m.put(45, 1, 3, sp('potted_cornflower'))
+    # ---------- 体育館棟（school）への渡り廊下: 西の壁（街では180度回って東側）を廊下の高さだけ開ける ----------
+    m.fill(1, 1, 22, 1, 5, 26, AIR)
+    m.fill(0, 0, 22, 0, 0, 26, sp('light_gray_terracotta'))
+    m.fill(0, 1, 21, 0, 5, 21, white); m.fill(0, 1, 27, 0, 5, 27, white)
+    m.fill(0, 6, 21, 0, 6, 27, sp('smooth_quartz'))
     # ---------- NPC ----------
     picks = [(4, 7), (6, 7), (11, 7), (13, 7), (18, 7), (20, 7), (5, 13), (12, 13), (19, 13), (21, 16)]
     for (x, z) in picks:

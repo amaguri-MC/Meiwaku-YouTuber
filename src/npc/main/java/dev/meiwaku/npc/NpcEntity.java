@@ -270,6 +270,7 @@ public class NpcEntity extends PathfinderMob implements MeiwakuNpc {
 	void reactInternal(Reaction reaction, Entity cause, boolean force) {
 		if (!(level() instanceof ServerLevel level) || isDeadOrDying()) return;
 		if (reactCooldown > 0 && !force) return;
+		if (force && reaction == Reaction.EMBARRASSED && hasFlag(F_BLUSH)) return; // クッションの二重反応を防ぐ
 		NpcBrain b = brain();
 		Reaction r = ReactionRules.adapt(role(), reaction);
 		// 追跡・説教・転倒の最中は、転ぶ以外の反応で邪魔されない

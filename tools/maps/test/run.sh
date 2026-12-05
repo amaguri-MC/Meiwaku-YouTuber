@@ -9,5 +9,5 @@ javac -encoding UTF-8 -d "$OUT" \
   "$ROOT/src/maps/main/java/dev/meiwaku/maps/data/MapData.java" \
   "$ROOT/src/maps/main/java/dev/meiwaku/maps/data/TownData.java" \
   "$HERE/MapDataTest.java" 2>&1 | grep -v "Picked up" || true
-java -cp "$OUT:$ROOT/src/maps/main/resources" MapDataTest "$ROOT/tools/maps/out/manifest.txt" 2>&1 | grep -v "Picked up"
+java -Dstdout.encoding=UTF-8 -cp "$OUT:$ROOT/src/maps/main/resources" MapDataTest "$ROOT/tools/maps/out/manifest.txt" 2>&1 | grep -v "Picked up"
 rm -rf "$OUT"

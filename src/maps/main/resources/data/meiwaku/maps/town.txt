@@ -2,7 +2,29 @@
 # 街座標のセル = rotCell(回転, ローカルセル) + (offX, offZ)。回転は90度時計回りの回数。
 anchor road
 item road 0 0 0
+item road2 0 160 0
+item road3 0 320 0
 item mall 0 0 -72
 item office 0 100 -40
+item library 0 160 -36
+item cinema 0 212 -32
+item station 0 256 -24
+item arcade 0 340 -28
 item furniture 2 72 96
 item staffroom 2 128 76
+item school 2 168 68
+item family_restaurant 2 212 68
+item convenience 2 236 60
+item park 2 296 96
+gap N 42 53
+gap N 122 133
+gap N 179 190
+gap N 227 238
+gap N 291 302
+gap N 353 364
+gap S 30 41
+gap S 98 109
+gap S 143 154
+gap S 186 197
+gap S 220 231
+gap S 262 273

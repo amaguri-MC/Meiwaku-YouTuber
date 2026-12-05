@@ -39,6 +39,78 @@
    "meiwaku:channel/ban"
   ]
  },
+ "extra.pa_chime": {
+  "sounds": [
+   {
+    "name": "meiwaku:extra/pa_chime",
+    "pitch": 1.0
+   }
+  ],
+  "subtitle": "meiwaku.extra.sub.pa_chime"
+ },
+ "extra.mic_on": {
+  "sounds": [
+   {
+    "name": "meiwaku:extra/mic_on",
+    "pitch": 1.0
+   }
+  ],
+  "subtitle": "meiwaku.extra.sub.mic_on"
+ },
+ "extra.pon": {
+  "sounds": [
+   {
+    "name": "meiwaku:extra/pon",
+    "pitch": 1.0
+   }
+  ],
+  "subtitle": "meiwaku.extra.sub.pon"
+ },
+ "extra.door": {
+  "sounds": [
+   {
+    "name": "meiwaku:extra/door",
+    "pitch": 1.0
+   }
+  ],
+  "subtitle": "meiwaku.extra.sub.door"
+ },
+ "extra.alarm": {
+  "sounds": [
+   {
+    "name": "meiwaku:extra/alarm",
+    "pitch": 1.0
+   }
+  ],
+  "subtitle": "meiwaku.extra.sub.alarm"
+ },
+ "extra.crash": {
+  "sounds": [
+   {
+    "name": "meiwaku:extra/crash",
+    "pitch": 1.0
+   }
+  ],
+  "subtitle": "meiwaku.extra.sub.crash"
+ },
+ "extra.puff": {
+  "sounds": [
+   {
+    "name": "meiwaku:extra/puff",
+    "pitch": 1.0
+   }
+  ],
+  "subtitle": "meiwaku.extra.sub.puff"
+ },
+ "extra.nuru": {
+  "sounds": [
+   {
+    "name": "meiwaku:extra/nuru",
+    "pitch": 1.0
+   }
+  ],
+  "subtitle": "meiwaku.extra.sub.nuru"
+ },
  "npc.startled": {
   "sounds": [
    {
@@ -221,5 +293,107 @@
     "stream": false
    }
   ]
+ },
+ "venue.door_chime": {
+  "sounds": [
+   "meiwaku:venue/door_chime"
+  ],
+  "subtitle": "meiwaku.venue.sub.door_chime"
+ },
+ "venue.ding_dong": {
+  "sounds": [
+   "meiwaku:venue/ding_dong"
+  ],
+  "subtitle": "meiwaku.venue.sub.ding_dong"
+ },
+ "venue.shh": {
+  "sounds": [
+   "meiwaku:venue/shh"
+  ],
+  "subtitle": "meiwaku.venue.sub.shh"
+ },
+ "venue.train_melody": {
+  "sounds": [
+   "meiwaku:venue/train_melody"
+  ],
+  "subtitle": "meiwaku.venue.sub.train_melody"
+ },
+ "venue.train_door": {
+  "sounds": [
+   "meiwaku:venue/train_door"
+  ],
+  "subtitle": "meiwaku.venue.sub.train_door"
+ },
+ "venue.train_rumble": {
+  "sounds": [
+   "meiwaku:venue/train_rumble"
+  ],
+  "subtitle": "meiwaku.venue.sub.train_rumble"
+ },
+ "venue.gate_beep": {
+  "sounds": [
+   "meiwaku:venue/gate_beep"
+  ],
+  "subtitle": "meiwaku.venue.sub.gate_beep"
+ },
+ "venue.gate_slam": {
+  "sounds": [
+   "meiwaku:venue/gate_slam"
+  ],
+  "subtitle": "meiwaku.venue.sub.gate_slam"
+ },
+ "venue.buzzer": {
+  "sounds": [
+   "meiwaku:venue/buzzer"
+  ],
+  "subtitle": "meiwaku.venue.sub.buzzer"
+ },
+ "venue.punch": {
+  "sounds": [
+   "meiwaku:venue/punch"
+  ],
+  "subtitle": "meiwaku.venue.sub.punch"
+ },
+ "venue.medals": {
+  "sounds": [
+   "meiwaku:venue/medals"
+  ],
+  "subtitle": "meiwaku.venue.sub.medals"
+ },
+ "venue.coin": {
+  "sounds": [
+   "meiwaku:venue/coin"
+  ],
+  "subtitle": "meiwaku.venue.sub.coin"
+ },
+ "venue.fountain": {
+  "sounds": [
+   "meiwaku:venue/fountain"
+  ],
+  "subtitle": "meiwaku.venue.sub.fountain"
+ },
+ "venue.pour": {
+  "sounds": [
+   "meiwaku:venue/pour"
+  ],
+  "subtitle": "meiwaku.venue.sub.pour"
+ },
+ "venue.crane": {
+  "sounds": [
+   "meiwaku:venue/crane"
+  ],
+  "subtitle": "meiwaku.venue.sub.crane"
+ },
+ "venue.boing": {
+  "sounds": [
+   "meiwaku:venue/boing"
+  ],
+  "subtitle": "meiwaku.venue.sub.boing"
+ },
+ "venue.thud": {
+  "sounds": [
+   "meiwaku:venue/thud"
+  ],
+  "subtitle": "meiwaku.venue.sub.thud"
  }
 }

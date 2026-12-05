@@ -144,6 +144,7 @@ final class ClipRecorder {
 		if (player.isRemoved() || player.hasDisconnected()) return CameraService.StopReason.LOGOUT;
 		if (!player.isAlive()) return CameraService.StopReason.DEATH;
 		if (player.level() != level) return CameraService.StopReason.DIMENSION;
+		if (player.isSpectator()) return CameraService.StopReason.MANUAL; // 視聴モード中は止める
 		if (holdsCamera()) notHeldTicks = 0;
 		else if (++notHeldTicks >= DROP_LIMIT_TICKS) return CameraService.StopReason.DROPPED;
 		if (remaining() <= 0) return CameraService.StopReason.FULL;

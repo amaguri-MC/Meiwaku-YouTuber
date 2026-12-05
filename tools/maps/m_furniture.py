@@ -143,7 +143,7 @@ def build():
     for z in range(31, 36):                                  # クローゼット
         for y in (1, 2, 3):
             m.put(4, y, z, sp('dark_oak_planks') if (z + y) % 2 else sp('spruce_planks'))
-    m.put(5, 1, 41, P('chair', facing='east')); m.fill(4, 1, 40, 4, 1, 42, sp('birch_slab', type='top'))
+    m.put(5, 1, 41, P('chair', facing='west')); m.fill(4, 1, 40, 4, 1, 42, sp('birch_slab', type='top'))
     m.put(8, 1, 43, sp('potted_fern')); m.put(21, 1, 31, sp('potted_azalea_bush'))
     # リビング
     room_shell(24, 43, 29, 44)

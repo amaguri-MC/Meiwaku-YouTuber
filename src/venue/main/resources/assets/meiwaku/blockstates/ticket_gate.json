@@ -1,0 +1,52 @@
+{
+	"variants": {
+		"facing=north,gate=0": {
+			"model": "meiwaku:block/ticket_gate_0",
+			"y": 0
+		},
+		"facing=north,gate=1": {
+			"model": "meiwaku:block/ticket_gate_1",
+			"y": 0
+		},
+		"facing=north,gate=2": {
+			"model": "meiwaku:block/ticket_gate_2",
+			"y": 0
+		},
+		"facing=east,gate=0": {
+			"model": "meiwaku:block/ticket_gate_0",
+			"y": 90
+		},
+		"facing=east,gate=1": {
+			"model": "meiwaku:block/ticket_gate_1",
+			"y": 90
+		},
+		"facing=east,gate=2": {
+			"model": "meiwaku:block/ticket_gate_2",
+			"y": 90
+		},
+		"facing=south,gate=0": {
+			"model": "meiwaku:block/ticket_gate_0",
+			"y": 180
+		},
+		"facing=south,gate=1": {
+			"model": "meiwaku:block/ticket_gate_1",
+			"y": 180
+		},
+		"facing=south,gate=2": {
+			"model": "meiwaku:block/ticket_gate_2",
+			"y": 180
+		},
+		"facing=west,gate=0": {
+			"model": "meiwaku:block/ticket_gate_0",
+			"y": 270
+		},
+		"facing=west,gate=1": {
+			"model": "meiwaku:block/ticket_gate_1",
+			"y": 270
+		},
+		"facing=west,gate=2": {
+			"model": "meiwaku:block/ticket_gate_2",
+			"y": 270
+		}
+	}
+}
