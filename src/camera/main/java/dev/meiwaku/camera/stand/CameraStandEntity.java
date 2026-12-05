@@ -29,7 +29,9 @@ import net.minecraft.world.phys.Vec3;
  */
 public class CameraStandEntity extends Entity {
 	/** カメラの高さ（足元から）。 */
-	public static final double CAM_HEIGHT = 0.95;
+	public static final double CAM_HEIGHT = 1.0;
+	/** レンズの前面からさらに前へ出す距離（カメラ本体・三脚が映り込まないように）。 */
+	public static final double CAM_FORWARD = 0.4;
 	private static final EntityDataAccessor<Boolean> DATA_REC = SynchedEntityData.defineId(CameraStandEntity.class, EntityDataSerializers.BOOLEAN);
 
 	private UUID owner;
@@ -87,8 +89,11 @@ public class CameraStandEntity extends Entity {
 
 	public void setRecording(boolean on) { this.entityData.set(DATA_REC, on); }
 
-	/** 録画カメラの位置（三脚の上）。 */
-	public Vec3 cameraPos() { return new Vec3(getX(), getY() + CAM_HEIGHT, getZ()); }
+	/** 録画カメラの位置（カメラ本体の中心の高さ、レンズの前面より前）。 */
+	public Vec3 cameraPos() {
+		double r = Math.toRadians(getYRot());
+		return new Vec3(getX() - Math.sin(r) * CAM_FORWARD, getY() + CAM_HEIGHT, getZ() + Math.cos(r) * CAM_FORWARD);
+	}
 
 	public static float clampPitch(float pitch) { return Math.max(-60.0F, Math.min(60.0F, pitch)); }
 

@@ -275,6 +275,9 @@ final class ClipRecorder {
 		AABB box = new AABB(camPos, camPos).inflate(ENTITY_RANGE);
 		List<Entity> found = new ArrayList<>(level.getEntities((Entity) null, box, ClipRecorder::wanted));
 		if (!all) found.removeIf(e -> !(e instanceof Player));
+		// 録画しているスタンド自身・操縦中のドローン自身は入れない（映り込み防止。他のスタンドは入れてよい）
+		Entity self = stand != null ? stand : (player != null ? DroneService.droneOf(player) : null);
+		if (self != null) found.removeIf(e -> e == self);
 		found.removeIf(e -> e.position().distanceToSqr(camPos) > ENTITY_RANGE * ENTITY_RANGE && e != player);
 		found.sort((a, b) -> {
 			if (a == player) return b == player ? 0 : -1;
