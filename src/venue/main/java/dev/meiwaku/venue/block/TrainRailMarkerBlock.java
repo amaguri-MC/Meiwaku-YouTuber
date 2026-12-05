@@ -50,6 +50,7 @@ public class TrainRailMarkerBlock extends Block {
 	@Override
 	protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
 		if (state.getValue(INDEX) != 0) return;
+		if (TrainEntity.isHeld(level, pos)) { level.scheduleTick(pos, this, 100); return; }   // 走路が塞がっている間は出さない
 		AABB zone = new AABB(pos).inflate(110.0, 12.0, 110.0);
 		if (level.getEntitiesOfClass(TrainEntity.class, zone).isEmpty()) TrainEntity.spawnAt(level, pos);
 		level.scheduleTick(pos, this, 100);

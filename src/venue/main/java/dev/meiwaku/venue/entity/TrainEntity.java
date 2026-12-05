@@ -43,6 +43,21 @@ public class TrainEntity extends Entity {
 	public static final double CRUISE = 0.9;
 	public static final double ACCEL = 0.02;
 
+	/** 走路が塞がって消えた電車の再出現を止める（マーカー0の key → この game time まで出さない）。60秒ごとに塞がりを確認して再開。 */
+	private static final java.util.Map<Long, Long> BLOCKED = new java.util.HashMap<>();
+	public static final int BLOCKED_RECHECK = 1200;
+
+	public static boolean isHeld(ServerLevel level, BlockPos marker0) {
+		Long until = BLOCKED.get(dev.meiwaku.venue.block.VenueBlock.key(level, marker0));
+		return until != null && level.getGameTime() < until;
+	}
+
+	public static void clearHeld() { BLOCKED.clear(); }
+
+	private void hold(ServerLevel level) {
+		if (this.anchor != null) BLOCKED.put(dev.meiwaku.venue.block.VenueBlock.key(level, this.anchor), level.getGameTime() + BLOCKED_RECHECK);
+	}
+
 	private String pathStr = "";
 	private TrainPath path;
 	private TrainSchedule schedule;
@@ -54,6 +69,8 @@ public class TrainEntity extends Entity {
 	private Vec3 lastPos;
 	private int scanRetry;
 	private boolean nearSound;
+	private List<BlockPos> markers = List.of();
+	private double clearMin = -1.0E9, clearMax = 1.0E9;   // 走れる区間（道のり s）。固いブロックで途切れたらそこまで
 
 	public TrainEntity(EntityType<?> type, Level level) {
 		super(type, level);
@@ -132,7 +149,15 @@ public class TrainEntity extends Entity {
 			this.alongX = this.path == null || this.path.axis() == 0;
 		}
 		if (this.schedule == null) return;
+		if (!level.isClientSide() && this.tickCount % 100 == 50 && !this.markersIntact((ServerLevel) level)) { this.discard(); return; }
 		TrainSchedule.State s = this.schedule.at(level.getGameTime());
+		if (!level.isClientSide() && (s.s() < this.clearMin || s.s() > this.clearMax)) {
+			// 走路の途中に固いブロックがある: その手前で止まって消える（riders は駅へ戻す）
+			if (this.trainVisible) this.dropRiders(this.findRiders());
+			if (level instanceof ServerLevel hs) this.hold(hs);
+			this.discard();
+			return;
+		}
 		TrainSchedule.State prev = this.state;
 		this.state = s;
 		this.door = s.door();
@@ -152,6 +177,42 @@ public class TrainEntity extends Entity {
 			this.dropRiders(riders);
 		}
 		if (!level.isClientSide() && level instanceof ServerLevel sl) this.serverEffects(sl, prev, s);
+	}
+
+	/** 走路のマーカーがまだ置かれているか（読み込み済みの範囲だけ見る）。 */
+	private boolean markersIntact(ServerLevel level) {
+		for (BlockPos p : this.markers) {
+			if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) continue;
+			if (!level.getBlockState(p).is(VenueBlocks.TRAIN_RAIL_MARKER)) return false;
+		}
+		return true;
+	}
+
+	/** 走路（両端の助走路を含む）に沿って、車体の通る空間（幅3×高さ3）に固いブロックがないか調べ、停止点から連続して走れる区間を求める。 */
+	private void computeClearRange(ServerLevel level, TrainPath tp) {
+		double stop = tp.stopS();
+		this.clearMin = -EXT; this.clearMax = tp.length() + EXT;
+		if (this.isBlocked(level, tp, stop)) { this.clearMin = 1; this.clearMax = 0; return; }
+		for (double s = stop; s <= tp.length() + EXT; s += 0.5) {
+			if (this.isBlocked(level, tp, s)) { this.clearMax = Math.max(stop, s - 0.5 - CAR_LENGTH / 2.0); break; }
+		}
+		for (double s = stop; s >= -EXT; s -= 0.5) {
+			if (this.isBlocked(level, tp, s)) { this.clearMin = Math.min(stop, s + 0.5 + CAR_LENGTH / 2.0); break; }
+		}
+	}
+
+	private boolean isBlocked(ServerLevel level, TrainPath tp, double s) {
+		double[] a = tp.at(s);
+		boolean x = tp.axis() == 0;
+		for (int lat = -1; lat <= 1; lat++) {
+			for (int dy = 0; dy < 3; dy++) {
+				BlockPos p = BlockPos.containing(a[0] + (x ? 0 : lat), a[1] + dy + 0.01, a[2] + (x ? lat : 0));
+				if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) continue;   // 読み込まれていない所は塞がっていないとみなす
+				BlockState bs = level.getBlockState(p);
+				if (!bs.getCollisionShape(level, p).isEmpty()) return true;
+			}
+		}
+		return false;
 	}
 
 	private List<Entity> findRiders() {
@@ -177,7 +238,7 @@ public class TrainEntity extends Entity {
 	private void serverSetup(ServerLevel level) {
 		if (!this.entityData.get(PATH).isEmpty()) return;
 		if (this.tickCount % 40 != 1) return;
-		if (++this.scanRetry > 30) { this.discard(); return; }
+		if (++this.scanRetry > 4) { this.hold(level); this.discard(); return; }   // 走路のマーカーが見つからなければ自分で消える
 		BlockPos a = this.anchor != null ? this.anchor : this.blockPosition();
 		List<BlockPos> best = new ArrayList<>();
 		for (int axis = 0; axis < 2; axis++) {
@@ -203,7 +264,11 @@ public class TrainEntity extends Entity {
 			ids.add(idx);
 		}
 		if (pts.size() < 2) return;
-		this.entityData.set(PATH, new TrainPath(pts, ids).encode());
+		TrainPath tp = new TrainPath(pts, ids);
+		this.markers = new ArrayList<>(best);
+		this.computeClearRange(level, tp);
+		if (this.clearMin >= this.clearMax) { this.hold(level); this.discard(); return; }   // 停止点が固いブロックで塞がれている
+		this.entityData.set(PATH, tp.encode());
 	}
 
 	private void serverEffects(ServerLevel level, TrainSchedule.State prev, TrainSchedule.State s) {

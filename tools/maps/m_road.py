@@ -126,9 +126,7 @@ def build(name='road', gaps_n=None, gaps_s=None):
             if bs == side and cx - 2 <= bb and cx + 3 >= ba:
                 cx = x0 + 4 if (ba - x0) >= 7 else x1 - 5
         DOORS.append((cx, front + step, side))
-        for dx in (0, 1):
-            m.put(cx + dx, 1, front, sp('oak_door', facing=out, half='lower', hinge='left' if dx == 0 else 'right', open=False, powered=False))
-            m.put(cx + dx, 2, front, sp('oak_door', facing=out, half='upper', hinge='left' if dx == 0 else 'right', open=False, powered=False))
+        put_double_door(m, cx, front, 1, 'oak_door', out)
         m.put(cx - 1, 3, front, sp('light_blue_stained_glass')); m.put(cx + 2, 3, front, sp('light_blue_stained_glass'))
         # 日よけ
         az = front + step

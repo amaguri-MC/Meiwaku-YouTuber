@@ -55,9 +55,7 @@ def house_shell(m, x0, z0, x1, z1, h, ax, wall, plinth, roof, trim):
     m.fill(x0 + 1, h, z0 + 1, x1 - 1, h, z1 - 1, sp('smooth_quartz'))
     # 扉
     m.fill(ax - 1, 1, z1, ax, 3, z1, AIR)
-    for d, hinge in ((0, 'left'), (1, 'right')):
-        m.put(ax - 1 + d, 1, z1, sp('spruce_door', facing='south', half='lower', hinge=hinge, open=False, powered=False))
-        m.put(ax - 1 + d, 2, z1, sp('spruce_door', facing='south', half='upper', hinge=hinge, open=False, powered=False))
+    put_double_door(m, ax - 1, z1, 1, 'spruce_door', 'south')
     m.put(ax - 2, 3, z1, trim); m.put(ax + 1, 3, z1, trim); m.fill(ax - 2, 3, z1, ax + 1, 3, z1, trim)
     m.fill(ax - 2, 1, z1, ax - 2, 2, z1, trim); m.fill(ax + 1, 1, z1, ax + 1, 2, z1, trim)
     # 玄関のひさし・ポーチ

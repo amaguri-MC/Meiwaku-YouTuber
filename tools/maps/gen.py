@@ -30,13 +30,13 @@ MODS = [('mall', m_mall), ('furniture', m_furniture), ('road', m_road), ('office
 # 街の配置: 道路を背骨に、北側に mall・office、南側（180°回して入口を道路へ向ける）に furniture・staffroom。
 # (名前, 回転(90°時計回りの回数), 左上のx, 左上のz)  ※街座標: 道路の左上が (0,0)、x=東, z=南
 TOWN = [('road', 0, 0, 0), ('road2', 0, 160, 0), ('road3', 0, 320, 0),
-        ('mall', 0, 0, -72), ('office', 0, 100, -40), ('library', 0, 160, -36), ('cinema', 0, 212, -32), ('station', 0, 400, -24), ('arcade', 0, 340, -28),
+        ('mall', 0, 0, -72), ('office', 0, 100, -40), ('library', 0, 160, -36), ('cinema', 0, 212, -32), ('station', 0, 400, -24), ('arcade', 0, 270, -28),
         ('furniture', 2, 0, 40), ('staffroom', 2, 80, 40), ('school', 2, 128, 40), ('family_restaurant', 2, 172, 40),
-        ('convenience', 2, 212, 40), ('park', 0, 268, -56),
+        ('convenience', 2, 212, 40), ('park', 2, 240, 40),
         ('home', 2, 316, 40), ('house1', 2, 340, 40), ('house2', 2, 364, 40), ('house3', 2, 388, 40)]
 # 道路の広場（街座標のx範囲）。建物の入口（anchor）の左右に幅12
-GAPS_N = [(42, 53), (122, 133), (179, 190), (227, 238), (291, 302), (353, 364), (435, 446)]
-GAPS_S = [(30, 41), (98, 109), (143, 154), (186, 197), (220, 231), (322, 333), (343, 354), (367, 378), (391, 402)]
+GAPS_N = [(42, 53), (122, 133), (179, 190), (227, 238), (283, 294), (435, 446)]
+GAPS_S = [(30, 41), (98, 109), (143, 154), (186, 197), (220, 231), (262, 273), (322, 333), (343, 354), (367, 378), (391, 402)]
 TOWN_CUT = {'road': 11, 'road2': 11, 'road3': 11, 'mall': 12, 'furniture': 8, 'office': 5, 'staffroom': 5, 'convenience': 4, 'family_restaurant': 4,
             'library': 5, 'school': 6, 'station': 13, 'park': 13, 'arcade': 5, 'cinema': 9, 'home': 4, 'house1': 4, 'house2': 4, 'house3': 4}   # 街の俯瞰図は屋根を外して中身を見せる
 SHEETS = {
@@ -72,6 +72,7 @@ def main():
         m = mod.build()
         polish.apply(name, m)
         flavor.apply(name, m)
+        polish.fix_tall(m)
         moved = m.snap_markers()
         if moved:
             print('  %s: %d 件のマーカーを立てる場所へずらした' % (name, moved))
@@ -125,7 +126,7 @@ def main():
     for name, k, tx, tz in TOWN:
         d.text(((tx - minx) * sc + 6, (tz - minz) * sc + 6), name, fill=(255, 255, 0), font=f)
     sheet = Image.new('RGB', (img.width + 20, img.height + 40), (24, 24, 30))
-    ImageDraw.Draw(sheet).text((10, 10), 'town (480 x 168): road in the middle; north: mall office library cinema park arcade station(east end); south: furniture staffroom school family_restaurant convenience houses', fill=(255, 235, 90), font=f)
+    ImageDraw.Draw(sheet).text((10, 10), 'town (480 x 168): road in the middle; north: mall office library cinema arcade (empty lot) station(east end, 64+ blocks clear of rails); south: furniture staffroom school family_restaurant convenience park houses', fill=(255, 235, 90), font=f)
     sheet.paste(img, (10, 30))
     sheet.save(os.path.join(OUT_PREV, 'preview_town.png'))
     # Java テスト用の単純な行形式（key value）

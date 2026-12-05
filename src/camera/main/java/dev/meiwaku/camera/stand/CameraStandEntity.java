@@ -96,15 +96,19 @@ public class CameraStandEntity extends Entity {
 	@Override
 	public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
 		if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
-		if (this.level().isClientSide()) return InteractionResult.SUCCESS;
-		if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
-		ItemStack held = sp.getMainHandItem();
+		ItemStack held = player.getMainHandItem();
+		// リモコンとカメラは常に PASS（スタンドを狙ったままでも Item#use が呼ばれて録画の開始/停止ができるように）
+		if (held.getItem() == StandRegistry.REMOTE_BUTTON || held.getItem() == CameraItems.CAMERA) return InteractionResult.PASS;
 		boolean holdsSd = held.getItem() == CameraItems.SD_CARD;
+		// クライアントは SUCCESS を返すと Item#use をサーバーに送らない。このスタンドが処理する操作のときだけ SUCCESS にする
+		if (this.level().isClientSide()) return (holdsSd || player.isShiftKeyDown()) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+		if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
 		if (holdsSd && sd.isEmpty()) {
 			ItemStack one = held.copy();
 			one.setCount(1);
 			held.shrink(1);
 			this.sd = one;
+			dev.meiwaku.core.Meiwaku.LOG.info("スタンドにSDをセット stand={} owner={}", this.getUUID(), this.owner);
 			sp.sendOverlayMessage(Component.translatable("meiwaku.camera.stand.sd_in"));
 			return InteractionResult.SUCCESS_SERVER;
 		}

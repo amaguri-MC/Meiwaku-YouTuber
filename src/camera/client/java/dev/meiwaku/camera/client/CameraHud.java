@@ -38,7 +38,8 @@ public final class CameraHud implements HudElement {
 		Font font = mc.font;
 		int w = g.guiWidth(), h = g.guiHeight();
 		boolean rec = RecState.recording();
-		if (rec) recBadge(g, font, w);                            // 録画中は何を持っていても右上に常に出す
+		if (rec) recBadge(g, font, w);
+		if (RecState.stands() > 0) standBadge(g, font, w, rec ? 32 : 16);                            // 録画中は何を持っていても右上に常に出す
 		if (!CameraClient.holdsCamera(mc.player)) return;
 		boolean selfie = mc.options.getCameraType() == CameraType.THIRD_PERSON_FRONT && !DroneClient.controlling();
 		long t = RecState.clientTicks();
@@ -86,6 +87,17 @@ public final class CameraHud implements HudElement {
 			disc(g, x - 11, y + 4, 4, RED);
 		}
 		thickText(g, font, text, x, y, 1.0F, WHITE, RED);
+	}
+
+	/** 右上: スタンド録画中 N台（赤丸点滅）。 */
+	private static void standBadge(GuiGraphicsExtractor g, Font font, int w, int y) {
+		String text = Component.translatable("meiwaku.camera.hud.stands", RecState.stands()).getString();
+		int x = w - 14 - font.width(text);
+		if ((RecState.clientTicks() / 10) % 2 == 0) {
+			disc(g, x - 11, y + 4, 6, INK);
+			disc(g, x - 11, y + 4, 4, RED);
+		}
+		thickText(g, font, text, x, y, 1.0F, WHITE, BLUE);
 	}
 
 	/** 下中央: ドローンの電池・高度・距離。 */

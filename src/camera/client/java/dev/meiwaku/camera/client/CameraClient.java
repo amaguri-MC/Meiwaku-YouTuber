@@ -4,6 +4,7 @@ import dev.meiwaku.camera.CameraItems;
 import dev.meiwaku.camera.drone.DroneRegistry;
 import dev.meiwaku.camera.net.DroneStatePayload;
 import dev.meiwaku.camera.net.RecStatePayload;
+import dev.meiwaku.camera.net.StandCountPayload;
 import dev.meiwaku.camera.net.ViewPayload;
 import dev.meiwaku.camera.stand.StandRegistry;
 import dev.meiwaku.core.Meiwaku;
@@ -26,6 +27,8 @@ public class CameraClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(CameraClient::tick);
 		ClientPlayNetworking.registerGlobalReceiver(RecStatePayload.TYPE,
 			(payload, context) -> context.client().execute(() -> RecState.set(payload)));
+		ClientPlayNetworking.registerGlobalReceiver(StandCountPayload.TYPE,
+			(payload, context) -> context.client().execute(() -> RecState.setStands(payload.count())));
 		ClientPlayNetworking.registerGlobalReceiver(DroneStatePayload.TYPE,
 			(payload, context) -> context.client().execute(() -> DroneClient.onState(payload)));
 		EntityRendererRegistry.register(DroneRegistry.DRONE, DroneRenderer::new);

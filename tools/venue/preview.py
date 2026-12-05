@@ -101,7 +101,7 @@ def render_textured(models, size=256, rot=0, span=40.0, yshift=None):
     sc = W / span
     faces = []
     for path, dy in models:
-        j = json.load(open(path))
+        j = path if isinstance(path, dict) else json.load(open(path))
         tex_ref = j['textures']['0']
         tex = load_tex(tex_ref)
         for e in j['elements']:

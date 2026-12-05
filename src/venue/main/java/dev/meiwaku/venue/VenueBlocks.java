@@ -28,7 +28,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 /** venue のブロック（CONTRACT の ID）。 */
 public final class VenueBlocks {
 	public static final Block AUTO_DOOR = reg("auto_door", AutoDoorBlock::new,
-		BlockBehaviour.Properties.of().strength(1.0F).sound(SoundType.GLASS).noOcclusion());
+		BlockBehaviour.Properties.of().strength(1.0F).sound(SoundType.GLASS).noOcclusion().randomTicks());
 	public static final Block HOT_SNACK_CASE = reg("hot_snack_case", HotSnackCaseBlock::new, metal(1.5F));
 	public static final Block DRINK_BAR = reg("drink_bar", DrinkBarBlock::new, metal(1.5F));
 	public static final Block CALL_BUTTON = reg("call_button", CallButtonBlock::new,
@@ -45,7 +45,7 @@ public final class VenueBlocks {
 	public static final Block FOUNTAIN_CORE = reg("fountain_core", FountainCoreBlock::new,
 		BlockBehaviour.Properties.of().strength(1.5F).sound(SoundType.STONE).noOcclusion());
 	public static final Block UFO_CATCHER = reg("ufo_catcher", UfoCatcherBlock::new,
-		BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.METAL).noOcclusion());
+		BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.METAL).noOcclusion().randomTicks());
 	public static final Block PUNCHING_MACHINE = reg("punching_machine", PunchingMachineBlock::new, metal(2.0F));
 	public static final Block MEDAL_PUSHER = reg("medal_pusher", MedalPusherBlock::new, metal(2.0F));
 	public static final Block MOVIE_SEAT = reg("movie_seat", MovieSeatBlock::new,

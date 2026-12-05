@@ -267,6 +267,11 @@ def check_map(m, issues):
                 nm, pr = m.info[i]
                 if not nm.endswith('_door') or pr.get('half') != 'lower': continue
                 f = pr.get('facing')
+                LV = {'north': (-1, 0), 'east': (0, -1), 'south': (1, 0), 'west': (0, 1)}[f]
+                jn = g.idx(x + LV[0], y, z + LV[1])
+                if jn > 0 and m.info[jn][0] == nm and m.info[jn][1].get('facing') == f and m.info[jn][1].get('half') == 'lower':
+                    if not (pr.get('hinge') == 'right' and m.info[jn][1].get('hinge') == 'left'):
+                        issues.append('両開きのドアの蝶番が逆（取っ手が外側） (%d,%d,%d) 左のドアは hinge=left・右は hinge=right' % (x, y, z))
                 up = g.idx(x, y + 1, z)
                 if up <= 0 or m.info[up][0] != nm or m.info[up][1].get('half') != 'upper':
                     issues.append('ドアの上段が無い (%d,%d,%d)' % (x, y, z))
@@ -288,6 +293,26 @@ def check_map(m, issues):
                     ax_, az_ = x + dx * s, z + dz * s
                     if not any(g.floor_ok(ax_, fy, az_) for fy in (y - 1, y - 2, y)) :
                         issues.append('ドアの前後が空いていない/床が無い (%d,%d,%d) 側(%d,%d)' % (x, y, z, ax_, az_))
+    # 2段のブロック（ufo_catcher / auto_door）は上段（upper=true）が要る
+    for z in range(D):
+        for y in range(H):
+            for x in range(W):
+                i = m.cells[(y * D + z) * W + x]
+                if not i: continue
+                nm, pr = m.info[i]
+                if nm in ('meiwaku:ufo_catcher', 'meiwaku:auto_door') and pr.get('upper') != 'true':
+                    j = g.idx(x, y + 1, z)
+                    if j <= 0 or m.info[j][0] != nm or m.info[j][1].get('upper') != 'true':
+                        issues.append('%s の上段(upper=true)が無い (%d,%d,%d)' % (nm.split(':')[1], x, y, z))
+    # 入口・通路にトラップドアの柵を置かない（床から2段以内で3つ以上連続）
+    for z in range(D):
+        for x in range(W):
+            run = 0
+            for x2 in range(x, min(W, x + 3)):
+                j = g.idx(x2, 1, z)
+                if j > 0 and 'trapdoor' in m.info[j][0] and m.info[j][1].get('open') == 'true' and m.info[j][1].get('half') == 'bottom': run += 1
+            if run == 3 and x % 1 == 0 and (x == 0 or not (g.idx(x - 1, 1, z) > 0 and 'trapdoor' in m.info[g.idx(x - 1, 1, z)][0])):
+                issues.append('床ぎわにトラップドアが3つ以上並ぶ（柵のように見える） (%d,1,%d)' % (x, z))
     # 浮き
     FLOATERS = ('meiwaku:', '_door', 'bed', 'potted_', 'chair')
     for z in range(D):
@@ -334,8 +359,8 @@ def town_check(maps, issues):
             A, B = boxes[a], boxes[b]
             if A[0] <= B[1] and B[0] <= A[1] and A[2] <= B[3] and B[2] <= A[3]:
                 issues.append('town: 建物が重なる %s %s と %s %s' % (a, A, b, B))
-    # 線路の通り道（marker の列＋両端に 24 ブロック。幅3×高さ3）
-    MARGIN = 24
+    # 線路の通り道（marker の列＋両端に 64 ブロック。幅3×高さ3）
+    MARGIN = 64
     for name in names:
         m = maps[name]
         rails = [v for t, s, v in m.markers if t == 'train_rail']

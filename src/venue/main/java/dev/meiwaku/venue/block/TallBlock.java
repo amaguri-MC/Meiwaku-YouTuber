@@ -2,6 +2,7 @@ package dev.meiwaku.venue.block;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
@@ -35,6 +36,21 @@ public abstract class TallBlock extends VenueBlock {
 			if (level.getBlockState(up).isAir()) level.setBlock(up, state.setValue(UPPER, true), 3);
 		}
 		if (!state.getValue(UPPER)) this.onLowerPlaced(state, level, pos);
+	}
+
+	/** 保険: setBlock / clone などで下だけ置かれても、ランダム tick（近くにプレイヤーがいる間）で上半分を生やし、tick の予約も取り直す。 */
+	@Override
+	protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+		if (state.getValue(UPPER)) return;
+		this.ensureUpper(state, level, pos);
+		this.onLowerPlaced(state, level, pos);
+	}
+
+	/** 下段で、上が空気なら上半分を生やす。 */
+	protected void ensureUpper(BlockState state, Level level, BlockPos pos) {
+		if (state.getValue(UPPER) || level.isClientSide()) return;
+		BlockPos up = pos.above();
+		if (level.getBlockState(up).isAir()) level.setBlock(up, state.setValue(UPPER, true), 3);
 	}
 
 	/** 下半分が置かれた直後（tick の予約などに使う）。 */

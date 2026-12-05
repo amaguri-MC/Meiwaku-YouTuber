@@ -59,6 +59,7 @@ public class UfoCatcherBlock extends TallBlock implements Punchable {
 		BlockPos lp = lower(state, pos);
 		BlockState ls = sl.getBlockState(lp);
 		if (!ls.is(this)) return InteractionResult.PASS;
+		this.ensureUpper(ls, sl, lp);
 		if (ls.getValue(CRANE) != 0) return InteractionResult.SUCCESS_SERVER;
 		setBoth(sl, lp, ls, CRANE, 1);
 		WIN.put(key(sl, lp), sl.getRandom().nextInt(100) < 35);
@@ -70,6 +71,7 @@ public class UfoCatcherBlock extends TallBlock implements Punchable {
 	@Override
 	protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
 		if (state.getValue(UPPER)) return;
+		this.ensureUpper(state, level, pos);
 		int c = state.getValue(CRANE);
 		Vec3 front = frontPos(pos, state.getValue(FACING));
 		if (c == 1) {

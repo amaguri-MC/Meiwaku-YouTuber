@@ -277,7 +277,7 @@ def movie_screen():
 def train():
     t = TexGroup('train')
     W = M('#e9edf0', 'bright'); R = M('#98a4b0', 'metal'); G = GLASS_D; D = M('#2a2d33'); F = M('#6b6f77', 'metal')
-    DOOR = M('#c6ced6', 'metal'); IN = M('#3a3f48'); SEAT = M('#2f5fa8', 'fabric'); LAMP = M('#fff6d0', 'bright'); STR = ORANGE
+    WHITE_RING = M('#f4f4f4', 'bright'); DOOR = M('#c6ced6', 'metal'); IN = M('#3a3f48'); SEAT = M('#2f5fa8', 'fabric'); LAMP = M('#fff6d0', 'bright'); STR = ORANGE
     X0, X1, Z0, Z1, Y0, Y1 = -16, 32, -16, 32, -16, 32
 
     def wall(side, door_state):
@@ -313,12 +313,24 @@ def train():
         return out
 
     def interior():
+        """日本の通勤電車: 左右の壁沿いに長いベンチ（ロングシート）。座る人は車内の中央（反対側の壁）を向く。ドアの所は座席なし。
+        背もたれは壁側（東は x=28〜30、西は x=-14〜-12）、座面は壁から中央へ張り出す。"""
         out = [(X0, Y0, Z0, X1, -13, Z1, F)]
-        for (za, zb) in ((-16, -10), (4, 12), (26, 32)):
-            out.append((22, -13, za, 29, -8, zb, SEAT)); out.append((22, -8, za, 24, 5, zb, SEAT))
-            out.append((-13, -13, za, -6, -8, zb, SEAT)); out.append((-8, -8, za, -6, 5, zb, SEAT))
-        out += [(7.7, 17, Z0, 8.3, 17.8, Z1, R), (-14, 17, Z0, -13.4, 17.8, Z1, R), (29.4, 17, Z0, 30, 17.8, Z1, R)]
-        for zc in (-6, 8, 22): out.append((7.2, 20, zc - 0.3, 8.8, 25, zc + 0.3, R)); out.append((6, 25, zc - 1.2, 10, 26, zc + 1.2, SEAT))
+        for (za, zb) in ((-16, -10), (4, 12), (26, 32)):       # ドアとドアの間・車端（柱の間）だけが座席
+            out.append((21, -13, za, 30, -11, zb, D))             # 東: 座面の下の台
+            out.append((21.5, -11, za, 28, -7.5, zb, SEAT))       # 座面（中央側へ張り出す）
+            out.append((28, -11, za, 30, 7, zb, SEAT))            # 背もたれ（壁側）
+            out.append((-14, -13, za, -5, -11, zb, D))            # 西
+            out.append((-12, -11, za, -5.5, -7.5, zb, SEAT))
+            out.append((-14, -11, za, -12, 7, zb, SEAT))
+        # 天井の手すり（長手方向）とつり革（座席の前の列とドア前）
+        out += [(5.2, 25, Z0, 5.8, 25.6, Z1, R), (10.2, 25, Z0, 10.8, 25.6, Z1, R)]
+        for zc in (-12, -6, 0, 6, 12, 18, 24, 30):
+            for xc in (5.5, 10.5):
+                out.append((xc - 0.12, 15, zc - 0.12, xc + 0.12, 25, zc + 0.12, R))                 # ひも
+                out.append((xc - 0.9, 13.4, zc - 0.5, xc + 0.9, 15.2, zc + 0.5, WHITE_RING))     # 輪
+        for zc in (-10, 4, 12, 26):                                # 座席の端（ドア側）の縦の手すり。天井の手すりまで届く
+            out.append((20.3, -13, zc - 0.3, 21.0, 25.6, zc + 0.3, R)); out.append((-5.0, -13, zc - 0.3, -4.3, 25.6, zc + 0.3, R))
         return out
 
     def fx(x):

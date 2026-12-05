@@ -4,6 +4,7 @@ import dev.meiwaku.camera.CameraItems;
 import dev.meiwaku.camera.SdCardItem;
 import dev.meiwaku.camera.TimeFmt;
 import dev.meiwaku.camera.net.RecStatePayload;
+import dev.meiwaku.camera.net.StandCountPayload;
 import dev.meiwaku.camera.net.ViewPayload;
 import dev.meiwaku.camera.stand.CameraStandEntity;
 import dev.meiwaku.core.Meiwaku;
@@ -76,6 +77,7 @@ public final class CameraService {
 
 	public static void init() {
 		PayloadTypeRegistry.serverboundPlay().register(ViewPayload.TYPE, ViewPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(StandCountPayload.TYPE, StandCountPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(RecStatePayload.TYPE, RecStatePayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ViewPayload.TYPE, (payload, context) -> {
 			ServerPlayer p = context.player();
@@ -234,6 +236,8 @@ public final class CameraService {
 		activeCount = RECORDERS.size();
 		s.setRecording(true);
 		playAt(s.level(), s.position(), CameraItems.REC_START);
+		Meiwaku.LOG.info("スタンド録画開始 stand={} owner={} sdRemaining={}", s.getUUID(), s.owner(), SdCardItem.remaining(sd));
+		sendStandCount(s.level().getServer(), s.owner());
 		return 0;
 	}
 
@@ -244,8 +248,11 @@ public final class CameraService {
 		if (last != null && now - last < 8) return;
 		LAST_REMOTE.put(p.getUUID(), now);
 		double lim = REMOTE_RANGE * REMOTE_RANGE;
-		List<Entity> found = p.level().getEntities((Entity) null, p.getBoundingBox().inflate(REMOTE_RANGE),
-			e -> e instanceof CameraStandEntity cs && !cs.isRemoved() && p.getUUID().equals(cs.owner()) && cs.distanceToSqr(p) <= lim);
+		// AABB 検索の取りこぼしを避け、レベル内の全実体から探す（スタンドは少数）
+		List<Entity> found = new ArrayList<>();
+		for (Entity e : p.level().getAllEntities()) {
+			if (e instanceof CameraStandEntity cs && !cs.isRemoved() && p.getUUID().equals(cs.owner()) && cs.distanceToSqr(p) <= lim) found.add(cs);
+		}
 		if (found.isEmpty()) {
 			p.sendOverlayMessage(Component.translatable("meiwaku.camera.remote.none").withStyle(ChatFormatting.RED));
 			return;
@@ -271,10 +278,28 @@ public final class CameraService {
 				default -> { }
 			}
 		}
-		if (started > 0) playSound(p, CameraItems.REC_START);
-		else playSound(p, CameraItems.SD_FULL);
-		p.sendOverlayMessage(Component.translatable("meiwaku.camera.remote.started", started, noSd + full)
-			.withStyle(started > 0 ? ChatFormatting.RED : ChatFormatting.YELLOW, ChatFormatting.BOLD));
+		Meiwaku.LOG.info("遠隔録画 player={} stands={} 開始={} SD無し={} 満杯={}", p.getName().getString(), found.size(), started, noSd, full);
+		if (started > 0) {
+			playSound(p, CameraItems.REC_START);
+			Component msg = (noSd + full) == 0
+				? Component.translatable("meiwaku.camera.remote.started", started)
+				: Component.translatable("meiwaku.camera.remote.started_partial", started, noSd + full);
+			p.sendOverlayMessage(msg.copy().withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+		} else {
+			playSound(p, CameraItems.SD_FULL);
+			p.sendOverlayMessage(Component.translatable(noSd > 0 ? "meiwaku.camera.remote.no_sd" : "meiwaku.camera.remote.all_full")
+				.withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+		}
+	}
+
+	/** 持ち主に、録画中のスタンドの台数を知らせる（HUD 用）。 */
+	static void sendStandCount(MinecraftServer server, UUID owner) {
+		if (owner == null) return;
+		ServerPlayer p = server.getPlayerList().getPlayer(owner);
+		if (p == null) return;
+		int n = 0;
+		for (ClipRecorder r : RECORDERS.values()) if (r.stand != null && owner.equals(r.rec.owner)) n++;
+		ServerPlayNetworking.send(p, new StandCountPayload(n));
 	}
 
 	private static void finishStand(ClipRecorder r, StopReason reason) {
@@ -283,6 +308,7 @@ public final class CameraService {
 		Recording rec = r.rec;
 		rec.durationTicks = r.tick;
 		stand.setRecording(false);
+		sendStandCount(server, stand.owner());
 		boolean saved = false;
 		if (rec.durationTicks >= 10 && stand.sd() == r.sd) {
 			ItemStack sd = r.sd;

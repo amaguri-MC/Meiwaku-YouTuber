@@ -81,6 +81,7 @@ public final class VenueEvents {
 		PunchingMachineBlock.clear();
 		TicketGateBlock.clear();
 		TRAIN_CD.clear();
+		TrainEntity.clearHeld();
 	}
 
 	private VenueEvents() {}

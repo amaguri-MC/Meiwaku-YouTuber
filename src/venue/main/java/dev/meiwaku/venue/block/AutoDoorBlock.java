@@ -67,6 +67,7 @@ public class AutoDoorBlock extends TallBlock {
 	@Override
 	protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
 		if (state.getValue(UPPER)) return;
+		this.ensureUpper(state, level, pos);
 		AABB zone = new AABB(pos).inflate(1.7, 0.0, 1.7).expandTowards(0.0, 1.0, 0.0);
 		List<LivingEntity> near = level.getEntitiesOfClass(LivingEntity.class, zone,
 			e -> e.isAlive() && !e.isSpectator() && !(e instanceof ArmorStand));

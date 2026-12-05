@@ -277,16 +277,15 @@ def ceiling(m, c):
 
 
 def baseboard(m, c):
+    """巾木: 壁ぎわの床を色違いの材で縁取る（トラップドアは使わない。入口の柵に見えるため）。"""
     x0, z0, x1, z1 = c['shell']
-    t = c['trim']
-    sides = [((x, z0 + 1), 'north') for x in range(x0 + 1, x1)] + [((x, z1 - 1), 'south') for x in range(x0 + 1, x1)] + \
-            [((x0 + 1, z), 'west') for z in range(z0 + 1, z1)] + [((x1 - 1, z), 'east') for z in range(z0 + 1, z1)]
-    for (x, z), wd in sides:
-        if free(m, x, 1, z, 1) and m.get(x, 0, z) != AIR:
-            wx, wz = x + VEC[wd][0], z + VEC[wd][1]
-            if m.get(wx, 1, wz) == AIR:
-                continue
-            m.put(x, 1, z, sp(t, facing=OPP[wd], half='bottom', open=True))
+    edge = sp(c.get('edge') or c.get('plinth') or 'stone_bricks')
+    cells = [(x, z0 + 1) for x in range(x0 + 1, x1)] + [(x, z1 - 1) for x in range(x0 + 1, x1)] + \
+            [(x0 + 1, z) for z in range(z0 + 1, z1)] + [(x1 - 1, z) for z in range(z0 + 1, z1)]
+    for (x, z) in cells:
+        b = m.get(x, 0, z)
+        if b != AIR and 'water' not in b and not b.startswith('meiwaku') and 'grass' not in b:
+            m.put(x, 0, z, edge)
 
 
 def posters(m, c):
@@ -386,6 +385,9 @@ def back_doors(m, c):
             continue
         if any(m.get(x + dx, y, z0 + 1) != AIR for dx in (-1, 1) for y in (1, 2)) and False:
             continue
+        for dx in (-1, 0, 1):
+            for yy in (1, 2, 3, 4):
+                if 'slab' in m.get(x + dx, yy, z0 - 1): m.put(x + dx, yy, z0 - 1, AIR)      # 窓台が扉の前をふさがないように
         m.put(x, 1, z0, sp(door, facing='south', half='lower', hinge='left', open=False, powered=False))
         m.put(x, 2, z0, sp(door, facing='south', half='upper', hinge='left', open=False, powered=False))
         m.put(x, 3, z0, sp(plate + '_concrete'))
@@ -462,11 +464,34 @@ def eaves(m, c):
 
 
 HOUSES = {
-    'home': dict(shell=(2, 2, 19, 15), trim='spruce_trapdoor'),
-    'house1': dict(shell=(2, 2, 15, 11), trim='spruce_trapdoor'),
-    'house2': dict(shell=(2, 2, 15, 11), trim='spruce_trapdoor'),
-    'house3': dict(shell=(2, 2, 15, 11), trim='spruce_trapdoor'),
+    'home': dict(shell=(2, 2, 19, 15), edge='dark_oak_planks'),
+    'house1': dict(shell=(2, 2, 15, 11), edge='dark_oak_planks'),
+    'house2': dict(shell=(2, 2, 15, 11), edge='dark_oak_planks'),
+    'house3': dict(shell=(2, 2, 15, 11), edge='dark_oak_planks'),
 }
+
+
+def fix_tall(m):
+    """2段の meiwaku ブロック（ufo_catcher / auto_door）の上段（upper=true）を明示的に置く（MapBuilder の setBlock では自動で付かない）。"""
+    for (i, (st, fb)) in enumerate(list(m.pal)):
+        if not (st.startswith('meiwaku:ufo_catcher') or st.startswith('meiwaku:auto_door')) or 'upper=' in st:
+            continue
+        name = st.split('[')[0]
+        props = {}
+        if '[' in st:
+            for kv in st[st.index('[') + 1:-1].split(','):
+                k, _, v = kv.partition('=')
+                props[k] = v
+        props.setdefault('open' if 'auto_door' in name else 'crane', 'false' if 'auto_door' in name else '0')
+        low = dict(props); low['upper'] = 'false'
+        m.pal[i] = (sp(name, **low), fb)                  # 下段も upper=false などを明示（two_tall.md）
+        props['upper'] = 'true'
+        up = (sp(name, **props), fb)
+        for y in range(m.H - 1):
+            for z in range(m.D):
+                for x in range(m.W):
+                    if m.cells[(y * m.D + z) * m.W + x] == i and m.get(x, y + 1, z) == AIR:
+                        m.put(x, y + 1, z, up)
 
 
 def apply(name, m):

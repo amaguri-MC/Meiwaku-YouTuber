@@ -52,6 +52,25 @@ def _fb(name, pr):
     return 'minecraft:stone'
 
 
+LEFT = {'north': (-1, 0), 'east': (0, -1), 'south': (1, 0), 'west': (0, 1)}   # facing を向いた人の左手の方向
+
+
+def put_door(m, x, y, z, kind, facing, hinge, h=2):
+    """ドア（下段・上段）。hinge は facing を向いた人から見て left / right。"""
+    m.put(x, y, z, sp(kind, facing=facing, half='lower', hinge=hinge, open=False, powered=False))
+    m.put(x, y + 1, z, sp(kind, facing=facing, half='upper', hinge=hinge, open=False, powered=False))
+
+
+def put_double_door(m, xa, za, y, kind, facing):
+    """隣り合う2マス (xa,za),(xa+1,za) か (xa,za),(xa,za+1) の両開き。左のドアは hinge=left、右のドアは hinge=right（取っ手が真ん中）。"""
+    lx, lz = LEFT[facing]
+    cells = [(xa, za), (xa + (1 if lx or not lz else 0), za + (1 if lz else 0))]
+    # facing の左手側にあるほうが「左のドア」
+    cells.sort(key=lambda c: c[0] * lx + c[1] * lz, reverse=True)
+    put_door(m, cells[0][0], y, cells[0][1], kind, facing, 'left')
+    put_door(m, cells[1][0], y, cells[1][1], kind, facing, 'right')
+
+
 def sp(state_name, **props):
     """バニラのブロック状態文字列。"""
     n = state_name if ':' in state_name else 'minecraft:' + state_name

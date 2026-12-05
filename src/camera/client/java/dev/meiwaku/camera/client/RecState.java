@@ -20,7 +20,13 @@ public final class RecState {
 		receivedAt = clientTicks;
 	}
 
-	static void reset() { recording = false; }
+	private static int stands;
+
+	public static int stands() { return stands; }
+
+	static void setStands(int n) { stands = Math.max(0, n); }
+
+	static void reset() { recording = false; stands = 0; }
 
 	public static boolean recording() { return recording; }
 	public static long clientTicks() { return clientTicks; }

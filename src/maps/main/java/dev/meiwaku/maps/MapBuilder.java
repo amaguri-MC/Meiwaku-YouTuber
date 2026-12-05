@@ -128,6 +128,14 @@ final class MapBuilder {
 			return new BlockPos(c[0], xf.y(ly), c[1]);
 		}
 
+		/** 古い実体（NPC・車・カート・電車・椅子など。プレイヤー以外）を消す範囲。電車のある舞台は線路の延長ぶん広くとる。 */
+		AABB clearBox() {
+			boolean train = false;
+			for (MapData.Marker mk : data.markers) if (mk.type().equals("train_rail")) { train = true; break; }
+			double m = train ? 120.0 : 16.0;
+			return box().inflate(m, 8.0, m);
+		}
+
 		AABB box() { return new AABB(minX, minY - PAD_BELOW, minZ, maxX + 1, maxY + 1 + PAD_ABOVE, maxZ + 1); }
 	}
 
@@ -173,6 +181,12 @@ final class MapBuilder {
 			}
 		}
 
+		private void clearEntities() {
+			for (Part p : parts) {
+				for (Entity e : level.getEntities((Entity) null, p.clearBox(), x -> !(x instanceof Player))) e.discard();
+			}
+		}
+
 		private void unforceChunks() {
 			for (long key : forcedByUs) level.setChunkForced(ChunkPos.getX(key), ChunkPos.getZ(key), false);
 			forcedByUs.clear();
@@ -184,6 +198,7 @@ final class MapBuilder {
 			if (!started) {
 				started = true;
 				forceChunks();
+				clearEntities();
 			}
 			if (partIdx < parts.size()) {
 				placeBlocks();
@@ -191,6 +206,7 @@ final class MapBuilder {
 				return false;
 			}
 			if (spawns == null) {
+				clearEntities();                       // 建てている間に出てきた古い実体（電車など）も、新しく出す前にもう一度消す
 				spawns = new ArrayDeque<>();
 				for (Part p : parts) queueSpawns(p);
 			}
@@ -236,7 +252,7 @@ final class MapBuilder {
 			}
 			if (cursor >= p.cells) {
 				// 古い NPC・車・アイテムなどを消してから、あとで新しく出す
-				for (Entity e : level.getEntities((Entity) null, p.box(), x -> !(x instanceof Player))) e.discard();
+				for (Entity e : level.getEntities((Entity) null, p.clearBox(), x -> !(x instanceof Player))) e.discard();
 				partIdx++;
 				cursor = 0;
 			}
