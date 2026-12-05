@@ -1,6 +1,7 @@
 package dev.meiwaku.replay.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.meiwaku.core.npc.NpcSpeech;
 import dev.meiwaku.core.replay.Recording;
 import dev.meiwaku.replay.CommentLanes;
 import dev.meiwaku.replay.PlaybackTimeline;
@@ -9,6 +10,9 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -101,6 +105,7 @@ public final class ReplayScreen extends Screen {
 
 		drawComments(g, f, s, now, w, topH, h - botH);
 		drawChat(g, f, tl.recording(), tClip, w, h - botH);
+		drawSpeech(g, f, s, tl.recording(), tClip, w, topH, h - botH);
 		if (playing && s.lastCamera != null && s.lastCamera.selfie()) drawSelfieBadge(g, f, topH);
 
 		// 黒帯
@@ -209,6 +214,7 @@ public final class ReplayScreen extends Screen {
 		int shown = 0;
 		for (int i = r.chat.size() - 1; i >= 0 && shown < 3; i--) {
 			Recording.ChatLine c = r.chat.get(i);
+			if (c.name().startsWith(NpcSpeech.PREFIX)) continue;
 			if (c.tick() > tClip || tClip >= c.tick() + 100) continue;
 			String text = c.name().isEmpty() ? c.text() : c.name() + ": " + c.text();
 			float sc = 1.3f;
@@ -216,6 +222,48 @@ public final class ReplayScreen extends Screen {
 			float y = areaBottom - 6 - 9 * sc - shown * (9 * sc + 5);
 			outlined(g, f, text, x, y, sc, 0xFFFFFF, 0x000000, 2);
 			shown++;
+		}
+	}
+
+	/** NPC のセリフ（name が "@npc:<key>" の ChatLine）を、そのゴーストの頭上に約3秒の吹き出しで出す。画面外のゴーストは出さない。 */
+	private void drawSpeech(GuiGraphicsExtractor g, Font f, ReplayPlayer.Session s, Recording r, double tClip, int w, int top, int bottom) {
+		if (s.lastCamera == null || r.chat.isEmpty()) return;
+		int h = g.guiHeight();
+		List<int[]> placed = new ArrayList<>();
+		for (Recording.ChatLine c : r.chat) {
+			if (!c.name().startsWith(NpcSpeech.PREFIX)) continue;
+			if (c.tick() > tClip || tClip >= c.tick() + 60) continue;
+			int key;
+			try { key = Integer.parseInt(c.name().substring(NpcSpeech.PREFIX.length())); }
+			catch (NumberFormatException e) { continue; }
+			PlaybackTimeline.GhostPose gp = null;
+			for (PlaybackTimeline.GhostPose p : s.poses) if (p.key() == key) { gp = p; break; }
+			if (gp == null) continue;
+			PlaybackTimeline.CameraPose cam = s.lastCamera;
+			double[] sp = PlaybackTimeline.project(cam.x(), cam.y(), cam.z(), s.camYaw, cam.pitch(), cam.fov(),
+				gp.x(), gp.y() + 2.3, gp.z(), w, h);
+			if (sp == null) continue;
+			String text = c.text().length() > 30 ? c.text().substring(0, 30) + "…" : c.text();
+			Component comp = Component.literal(text).withStyle(ChatFormatting.BOLD);
+			int tw = f.width(comp), bw = tw + 10, bh = 15;
+			int x = (int) Math.max(2, Math.min(w - bw - 2, sp[0] - bw / 2.0));
+			int y = (int) sp[1] - bh - 6;
+			// 重ならないよう上へずらす
+			boolean moved = true;
+			while (moved) {
+				moved = false;
+				for (int[] q : placed) {
+					if (x < q[0] + q[2] && q[0] < x + bw && y < q[1] + q[3] && q[1] < y + bh) { y = q[1] - bh - 2; moved = true; }
+				}
+			}
+			if (y < top) continue;
+			placed.add(new int[] { x, y, bw, bh });
+			g.fill(x - 1, y - 1, x + bw + 1, y + bh + 1, 0xFF000000);
+			g.fill(x, y, x + bw, y + bh, 0xFFFFFFFF);
+			int sx = (int) sp[0];
+			g.fill(sx - 2, y + bh, sx + 3, y + bh + 4, 0xFF000000);
+			g.fill(sx - 1, y + bh, sx + 2, y + bh + 3, 0xFFFFFFFF);
+			g.text(f, comp, x + 5, y + 4, 0xFF000000, false);
 		}
 	}
 

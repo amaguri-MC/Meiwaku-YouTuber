@@ -523,6 +523,7 @@ public class NpcEntity extends PathfinderMob implements MeiwakuNpc {
 		if (v.equals(entityData.get(DATA_SPEECH))) v = v + '​';
 		entityData.set(DATA_SPEECH, v);
 		speechTicks = Math.max(1, ticks);
+		if (!text.equals("？") && !level().isClientSide()) dev.meiwaku.core.npc.NpcSpeech.say(this, text); // 録画に残す（吹き出しの出口はここ1か所）
 	}
 
 	void voice(SoundEvent custom, SoundEvent vanilla, float vol) {

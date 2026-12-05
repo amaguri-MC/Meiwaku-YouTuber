@@ -123,6 +123,7 @@ public final class CameraService {
 			return true;
 		});
 		PrankEvents.register(CameraService::onPrank);
+		dev.meiwaku.core.npc.NpcSpeech.register(CameraService::onNpcSpeech);
 		VoiceHub.onMic((speaker, opus, whispering) -> {
 			if (activeCount == 0 || MIC_SIZE.get() >= MIC_QUEUE_MAX) return; // 音声スレッド。MC の状態には触らない
 			MIC.add(new MicFrame(speaker, opus.clone(), whispering));
@@ -386,6 +387,12 @@ public final class CameraService {
 			if (sender.position().distanceToSqr(r.anchor()) > ClipRecorder.EVENT_RANGE * ClipRecorder.EVENT_RANGE) continue;
 			r.addChat(sender, text);
 		}
+	}
+
+	/** NpcSpeech から（サーバースレッド）。範囲内の全録画に足す。 */
+	private static void onNpcSpeech(Entity speaker, String text) {
+		if (RECORDERS.isEmpty() || text == null || text.isEmpty()) return;
+		for (ClipRecorder r : RECORDERS.values()) r.addNpcSpeech(speaker, text);
 	}
 
 	private static void onPrank(PrankEvent e) {

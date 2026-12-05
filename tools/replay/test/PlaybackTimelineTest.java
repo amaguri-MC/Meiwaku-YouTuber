@@ -43,6 +43,7 @@ public class PlaybackTimelineTest {
 		selfie();
 		lanes();
 		hideOwner();
+		projection();
 		playersEveryTick();
 		System.out.println(failed == 0 ? "ALL OK" : failed + " FAILED");
 		if (failed != 0) System.exit(1);
@@ -254,6 +255,19 @@ public class PlaybackTimelineTest {
 		q.frames.add(new Recording.EntityFrame(2, List.of(snap(1, 2, 0, 0, 0f))));
 		check(find(PlaybackTimeline.ghostsAt(q, 1), 9) != null, "npc still there at odd tick before its last full frame ends");
 		check(find(PlaybackTimeline.ghostsAt(q, 2), 9) == null, "npc gone at next full frame");
+	}
+
+	static void projection() {
+		double[] c = PlaybackTimeline.project(0, 0, 0, 0, 0, 70, 0, 0, 10, 200, 100);
+		check(c != null && Math.abs(c[0] - 100) < 1e-6 && Math.abs(c[1] - 50) < 1e-6, "ahead is screen center");
+		double[] r = PlaybackTimeline.project(0, 0, 0, 0, 0, 70, -2, 0, 10, 200, 100);
+		check(r != null && r[0] > 100, "-X is to the right at yaw 0");
+		double[] u = PlaybackTimeline.project(0, 0, 0, 0, 0, 70, 0, 2, 10, 200, 100);
+		check(u != null && u[1] < 50, "higher is up on screen");
+		check(PlaybackTimeline.project(0, 0, 0, 0, 0, 70, 0, 0, -10, 200, 100) == null, "behind -> null");
+		check(PlaybackTimeline.project(0, 0, 0, 0, 0, 70, 50, 0, 10, 200, 100) == null, "far off-screen -> null");
+		double[] y = PlaybackTimeline.project(0, 0, 0, 90, 0, 70, -10, 0, 0, 200, 100);
+		check(y != null && Math.abs(y[0] - 100) < 1e-6, "yaw 90 faces -X");
 	}
 
 	static void hideOwner() {

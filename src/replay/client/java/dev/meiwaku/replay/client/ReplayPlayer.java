@@ -75,6 +75,7 @@ public final class ReplayPlayer {
 		int syncCooldown;
 		int soundedUpTo = -1;
 		PlaybackTimeline.CameraPose lastCamera;
+		List<PlaybackTimeline.GhostPose> poses = List.of();
 
 		Session(ReplayStartPayload p) {
 			title = p.title();
@@ -245,7 +246,8 @@ public final class ReplayPlayer {
 		double t = s.timeline.time();
 		PlaybackTimeline.CameraPose cp = PlaybackTimeline.cameraAt(r, t);
 		if (cp != null) placeCamera(s, cp, false);
-		s.ghosts.update(mc.level, PlaybackTimeline.hideOwnerNearCamera(PlaybackTimeline.ghostsAt(r, t), r.ownerName, cp, 1.0));
+		s.poses = PlaybackTimeline.hideOwnerNearCamera(PlaybackTimeline.ghostsAt(r, t), r.ownerName, cp, 1.0);
+		s.ghosts.update(mc.level, s.poses);
 	}
 
 	private static void playSounds(ClientLevel lv, Session s, Recording r, int upTo) {

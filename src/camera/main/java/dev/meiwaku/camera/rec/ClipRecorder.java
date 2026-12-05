@@ -141,6 +141,13 @@ final class ClipRecorder {
 		if (sender.getUUID().equals(rec.owner)) chatTalkUntil = tick + CHAT_TALK_TICKS;
 	}
 
+	/** NPC のセリフ。話者がカメラから 32 ブロック以内なら "@npc:"+key の ChatLine で記録（key が無ければここで割り当て）。 */
+	void addNpcSpeech(Entity speaker, String text) {
+		if (speaker.level() != level || speaker.isRemoved()) return;
+		if (speaker.position().distanceToSqr(camPos) > EVENT_RANGE * EVENT_RANGE) return;
+		rec.chat.add(new Recording.ChatLine(tick, dev.meiwaku.core.npc.NpcSpeech.PREFIX + keyOf(speaker), text));
+	}
+
 	void addSound(String id, double x, double y, double z, float volume, float pitch) {
 		if (rec.sounds.size() >= MAX_SOUNDS) return;
 		rec.sounds.add(new Recording.SoundCue(tick, id, x, y, z, volume, pitch));

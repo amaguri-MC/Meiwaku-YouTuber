@@ -223,6 +223,26 @@ public final class PlaybackTimeline {
 		return out;
 	}
 
+	/**
+	 * ワールド座標 (px,py,pz) を、カメラ（位置 cx,cy,cz・向き yaw,pitch 度・縦 FOV 度）から見た画面座標（0..w, 0..h）へ。
+	 * Minecraft の向き: yaw 0 は +Z、右手側は yaw 0 のとき -X。カメラの後ろ・画面の外なら null。
+	 */
+	public static double[] project(double cx, double cy, double cz, double yawDeg, double pitchDeg, double fovDeg,
+			double px, double py, double pz, int w, int h) {
+		double yaw = Math.toRadians(yawDeg), pitch = Math.toRadians(pitchDeg);
+		double fx = -Math.sin(yaw) * Math.cos(pitch), fy = -Math.sin(pitch), fz = Math.cos(yaw) * Math.cos(pitch);
+		double rx = -Math.cos(yaw), ry = 0, rz = -Math.sin(yaw);
+		double ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+		double dx = px - cx, dy = py - cy, dz = pz - cz;
+		double depth = dx * fx + dy * fy + dz * fz;
+		if (depth <= 0.05) return null;
+		double tan = Math.tan(Math.toRadians(Math.max(1.0, fovDeg)) / 2.0);
+		double ndcX = (dx * rx + dy * ry + dz * rz) / (depth * tan * ((double) w / h));
+		double ndcY = (dx * ux + dy * uy + dz * uz) / (depth * tan);
+		if (Math.abs(ndcX) > 1.0 || Math.abs(ndcY) > 1.0) return null;
+		return new double[] { (ndcX + 1) / 2 * w, (1 - ndcY) / 2 * h };
+	}
+
 	/** 角度（度）を最短方向で補間。a から見て b が +180 を超えて離れていても回り込まない。 */
 	public static float lerpAngle(float a, float b, float f) {
 		float d = wrap(b - a);
