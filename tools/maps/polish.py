@@ -48,9 +48,9 @@ CFG = {
                       awn=('spruce_stairs', 'green_concrete_powder', 5), quoin=('green_concrete', 'white_concrete'), plinth='stone_bricks',
                       trim='spruce_trapdoor', grid='light_gray_concrete', light='sea_lantern',
                       zone=['green', 'lime', 'white', 'green'], poster=('warped', 'birch'), tank=False, ac=True, wc=True),
-    'convenience': dict(shell=(2, 2, 17, 13), door=(6, 13), doorh=4, roof=6, ceil=[(6, {'smooth_quartz'})], floors=[(0, {'smooth_quartz', 'light_gray_concrete'})],
+    'convenience': dict(shell=(2, 2, 25, 19), door=(10, 17), doorh=4, roof=11, ceil=[(5, {'smooth_quartz'})], floors=[(0, {'smooth_quartz', 'light_gray_concrete'})],
                         walk=('smooth_quartz', 'white_concrete', 1), occ='light_gray_concrete',
-                        awn=('blue_wool', 'white_wool', 4), quoin=('blue_concrete', 'white_concrete'), plinth='stone_bricks',
+                        awn=('dark_prismarine_stairs', 'quartz_stairs', 4), quoin=('blue_concrete', 'white_concrete'), plinth='stone_bricks',
                         trim='iron_trapdoor', grid='light_gray_concrete', light='sea_lantern',
                         zone=['lime', 'blue', 'white'], poster=('warped', 'crimson'), tank=False, ac=True, wc=True, gum=True),
     'family_restaurant': dict(shell=(2, 2, 37, 25), door=(16, 23), doorh=4, roof=6, ceil=[(6, {'smooth_quartz'})], floors=[(0, None)],
@@ -414,7 +414,41 @@ def neon(m, c):
                 m.put(x, 4, z, sp(cols[(x // 2) % 4] + '_stained_glass'))
 
 
+def extras(name, m):
+    """外壁の無い舞台（駅・公園）の細かい飾り。立てる場所だけに置く。"""
+    ax = m.anchor[0]
+    R = random.Random(name + 'ex')
+    if name == 'park':
+        for z in range(8, m.D - 6, 8):                      # 参道の街灯
+            for x in (ax - 3, ax + 3):
+                if free(m, x, 1, z, 5) and m.get(x, 0, z) == 'minecraft:grass_block':
+                    m.fill(x, 1, z, x, 4, z, sp('stone_brick_wall')); m.put(x, 5, z, sp('lantern'))
+        for x in range(ax - 14, ax - 9):                    # 駐輪場
+            if free(m, x, 1, m.D - 4):
+                m.put(x, 1, m.D - 4, sp('iron_bars'))
+        for x in range(ax + 9, ax + 14):                    # 入口脇の花壇
+            for z in (m.D - 4, m.D - 5):
+                if free(m, x, 1, z):
+                    m.put(x, 1, z, sp(R.choice(FL)))
+        for (x, z) in [(ax - 8, m.D - 6), (ax + 8, m.D - 6)]:  # 水飲み場
+            if free(m, x, 1, z, 2):
+                m.put(x, 1, z, sp('stone_brick_wall')); m.put(x, 2, z, sp('cauldron'))
+    if name == 'station':
+        z = m.D - 3
+        for i, x in enumerate((ax - 16, ax - 15, ax + 14, ax + 15)):
+            if free(m, x, 1, z, 3):
+                m.put(x, 1, z, sp(('red', 'blue')[i % 2] + '_concrete')); m.put(x, 2, z, sp('light_blue_stained_glass')); m.put(x, 3, z, sp('white_concrete'))
+        for x in (ax - 20, ax + 20):
+            if free(m, x, 1, z):
+                m.put(x, 1, z, sp('potted_fern'))
+        for x in range(ax + 22, ax + 27):
+            if free(m, x, 1, z):
+                m.put(x, 1, z, sp('iron_bars'))
+
+
 def apply(name, m):
+    if name in ('station', 'park'):
+        extras(name, m)
     c = CFG.get(name)
     if not c:
         return

@@ -50,11 +50,13 @@ def building(m, x0, z0, x1, z1, h, ax, wall=None, accent=None, glass=None, ceil=
     m.fill(ax - 6, h, z1 + 1, ax + 5, h, z1 + 2, sp('smooth_quartz_slab', type='top'))
 
 
-def sign(m, text, cx, z, y0, fg, bg, view='S'):
-    tw = Map.text_width(text)
+def sign(m, text, cx, z, y0, fg, bg, view='S', px=9):
+    """屋上の看板壁（日本語）。高さ = 文字の高さ+2。y0 が看板の下端。"""
+    tw, th = Map.jsize(text, px)
     x0 = cx - tw // 2
-    m.fill(x0 - 2, y0, z, x0 + tw + 1, y0 + 6, z, bg)
-    m.text(text, x0, y0 + 1, z + 1, fg, view)
+    m.fill(x0 - 2, y0, z, x0 + tw + 1, y0 + th + 1, z, bg)
+    m.fill(x0 - 2, y0, z, x0 + tw + 1, y0, z, fg)
+    m.jtext(text, x0, y0 + 1, z + 1, fg, view, px=px)
 
 
 def tree(m, x, z, hgt=4):
@@ -87,48 +89,74 @@ def table_set(m, x, z, w=2, d=1, y=1, button=False, chairs=True, kind='chair'):
 
 # =============================================================== コンビニ
 def convenience():
-    m = Map('convenience', 20, 13, 20)
-    base(m, 10)
-    m.fill(0, 0, 14, 19, 0, 19, sp('gray_concrete'))                       # 駐車場
-    m.fill(ax := 10, 0, 14, ax, 0, 19, sp('gray_concrete'))
-    for x in range(1, 20, 4):
-        m.fill(x, 0, 15, x, 0, 18, WH)
-    m.fill(6, 0, 18, 13, 0, 19, sp('stone_bricks'))
-    m.fill(2, 0, 2, 17, 0, 13, sp('smooth_quartz'))
-    m.checker(0, 3, 3, 16, 12, sp('smooth_quartz'), sp('light_gray_concrete'), 2)
-    building(m, 2, 2, 17, 13, 5, 10, wall=sp('blue_concrete'), accent=sp('white_concrete'), step=5)
-    m.fill(2, 3, 13, 17, 3, 13, sp('lime_concrete'))                       # コンビニ色の帯
-    m.fill(6, 3, 13, 13, 3, 13, AIR)
-    sign(m, 'MART', 10, 13, 9, sp('white_concrete'), sp('blue_concrete'))
-    # 棚（雑貨・飲料）
-    for x in range(3, 17):
+    """約24×18 の建物。正面は「3色ストライプの帯＋白い店名」を建物の幅いっぱいに。屋根より上へは出さない
+    （店内の天井は y=5 の下げ天井、その上は使わない空間）。駐車場側にポール看板を1本。"""
+    m = Map('convenience', 28, 13, 30)
+    ax = 14
+    base(m, ax)
+    m.fill(0, 0, 20, 27, 0, 27, sp('gray_concrete'))                       # 駐車場
+    for x in (1, 5, 9, 19, 23, 26):
+        m.fill(x, 0, 21, x, 0, 26, WH)
+    m.fill(10, 0, 20, 17, 0, 27, sp('gray_concrete'))                      # 中央の通路
+    m.fill(10, 0, 28, 17, 0, 29, sp('stone_bricks'))
+    m.fill(2, 0, 2, 25, 0, 19, sp('smooth_quartz'))
+    m.checker(0, 3, 3, 24, 18, sp('smooth_quartz'), sp('light_gray_concrete'), 2)
+    HH = 10
+    building(m, 2, 2, 25, 19, HH, ax, wall=sp('white_concrete'), accent=sp('white_concrete'), step=6, lights=False)
+    white = sp('white_concrete'); blue = sp('blue_concrete')
+    stripes = [sp('lime_concrete'), sp('orange_concrete'), sp('red_concrete')]
+    for x in range(2, 26):
+        for z in (2, 19):
+            for y in range(5, 10):
+                m.put(x, y, z, blue if z == 19 else white)          # 看板ゾーン（正面は青地に白文字）
+            for k, y in enumerate((10, 11, 12)):
+                m.put(x, y, z, stripes[k])
+    for z in range(3, 19):
+        for x in (2, 25):
+            for y in range(5, 10):
+                m.put(x, y, z, white)
+            for k, y in enumerate((10, 11, 12)):
+                m.put(x, y, z, stripes[k])
+    m.clear(ax - 6, HH, 20, ax + 5, HH, 21)                                 # building() の庇は正面の看板をさえぎるので外す
+    m.fill(ax - 4, 5, 19, ax + 3, 9, 19, blue)                              # 入口上の看板ゾーンも青
+    tw, th = Map.jsize('マート', 6)
+    m.jtext('マート', 14 - tw // 2 + 1, 5 + (5 - th) // 2, 19, white, px=6)
+    m.fill(3, 5, 3, 24, 5, 18, sp('smooth_quartz'))                         # 店内の下げ天井（その上は空洞）
+    m.fill(3, 6, 3, 24, 10, 18, AIR)
+    # 棚（飲料の冷蔵ケース＝奥の壁）
+    for x in range(4, 24):
         for y in (1, 2, 3):
             pl(m, y, x, 3, 'product_shelf', facing='south', product=m.rng.choice(['drink', 'drink', 'cola', 'snack']))
-    for z, fc in [(6, 'north'), (7, 'south')]:
-        for x in list(range(4, 9)) + list(range(11, 16)):
+    for z, fc in [(7, 'north'), (8, 'south')]:
+        for x in list(range(5, 11)) + list(range(14, 23)):
             for y in (1, 2):
                 pl(m, y, x, z, 'product_shelf', facing=fc, product=m.rng.choice(['snack', 'snack', 'toilet_paper', 'toy', 'drink', 'empty']))
-    for z in range(4, 10):                                                  # 雑誌ラック（東壁）
-        pl(m, 1, 16, z, 'product_shelf', facing='west', product='toy'); pl(m, 2, 16, z, 'product_shelf', facing='west', product='toy')
-    # レジ・ホットスナック
-    m.fill(11, 0, 9, 16, 0, 12, sp('gray_concrete'))
-    for x in range(12, 17):
-        m.put(x, 1, 10, sp('smooth_quartz'))
-    m.put(13, 1, 10, P('cash_register', facing='south'))
-    m.put(15, 1, 10, P('hot_snack_case', facing='south'))
-    m.put(14, 1, 10, P('hot_snack_case', facing='south'))
-    m.put(12, 1, 10, P('cash_register', facing='south'))
-    m.put(16, 1, 10, sp('smooth_quartz'))
-    m.fill(5, 4, 11, 8, 4, 11, sp('red_concrete'))
-    # 外: 看板ポール・植え込み・自販機
-    lamp(m, 1, 14); lamp(m, 18, 14)
-    for (x, c) in [(0, 'red'), (1, 'blue')]:
-        m.put(x, 1, 9, sp(c + '_concrete')); m.put(x, 2, 9, GL)
-    m.put(18, 1, 8, sp('potted_fern'))
-    m.npc('CONVENIENCE_CLERK', 13, 1, 11, 2); m.npc('CONVENIENCE_CLERK', 5, 1, 9, 4)
-    for (x, z) in [(10, 5), (6, 9), (14, 6), (10, 16), (4, 16)]:
+    for z in range(4, 11):                                                  # 雑誌ラック（東壁）
+        pl(m, 1, 24, z, 'product_shelf', facing='west', product='toy'); pl(m, 2, 24, z, 'product_shelf', facing='west', product='toy')
+    for z in range(5, 12):                                                  # 日用品（西壁）
+        pl(m, 1, 3, z, 'product_shelf', facing='east', product='toilet_paper'); pl(m, 2, 3, z, 'product_shelf', facing='east', product='snack')
+    # レジ・ホットスナック（手前の右。入口の通路 x10..17 は空ける）
+    m.fill(18, 0, 13, 23, 0, 16, sp('gray_concrete'))
+    for x in range(18, 24):
+        m.put(x, 1, 14, sp('smooth_quartz'))
+    m.put(19, 1, 14, P('cash_register', facing='south')); m.put(21, 1, 14, P('cash_register', facing='south'))
+    m.put(20, 1, 14, P('hot_snack_case', facing='south')); m.put(22, 1, 14, P('hot_snack_case', facing='south'))
+    m.put(23, 1, 14, sp('smooth_quartz'))
+    m.fill(18, 4, 13, 23, 4, 13, sp('red_concrete'))
+    # イートイン（窓際）
+    for x in (4, 7):
+        m.put(x, 1, 16, sp('spruce_slab', type='top')); m.put(x, 1, 17, P('chair', facing='north'))
+    # 外: 街灯・ポール看板（駐車場側）・自販機
+    lamp(m, 1, 21); lamp(m, 26, 28)
+    for i in range(1, 7):
+        m.put(26, i, 24, sp('stone_brick_wall'))
+    m.put(26, 7, 24, sp('red_concrete')); m.put(27, 7, 24, sp('white_concrete'))
+    m.put(26, 8, 24, sp('lime_concrete')); m.put(27, 8, 24, sp('orange_concrete'))
+    m.put(27, 6, 24, sp('stone_brick_wall'))
+    m.npc('CONVENIENCE_CLERK', 20, 1, 13, 2); m.npc('CONVENIENCE_CLERK', 8, 1, 5, 4)
+    for (x, z) in [(12, 6), (12, 10), (16, 11), (6, 12), (13, 16), (4, 15)]:
         m.npc('SHOPPER', x, 1, z, 5)
-    m.exit(10, 1, 19); m.spawn(10, 1, 15)
+    m.exit(ax, 1, 29); m.spawn(ax, 1, 24)
     return m
 
 
@@ -139,7 +167,7 @@ def family_restaurant():
     m.checker(0, 2, 2, 37, 25, sp('birch_planks'), sp('oak_planks'), 2)
     m.fill(16, 0, 18, 23, 0, 25, sp('smooth_quartz'))
     building(m, 2, 2, 37, 25, 5, 20, wall=sp('orange_concrete'), accent=sp('red_concrete'), step=5)
-    sign(m, 'FAMIRE', 20, 25, 9, sp('white_concrete'), sp('red_concrete'))
+    sign(m, 'ファミレス', 20, 25, 8, sp('white_concrete'), sp('red_concrete'))
     # ボックス席: 西側 3列×4行（sofa 向かい合わせ＋卓＋呼び出しボタン）
     for bx in (4, 10, 16):
         for bz in (4, 9, 14, 19):
@@ -196,7 +224,7 @@ def library():
     m.fill(2, 0, 2, 45, 0, 33, sp('spruce_planks'))
     m.fill(20, 0, 28, 28, 0, 33, sp('smooth_quartz'))
     building(m, 2, 2, 45, 33, 6, 24, wall=sp('white_concrete'), accent=sp('brown_concrete'), glass=GL, step=6)
-    sign(m, 'LIBRARY', 24, 33, 10, sp('white_concrete'), sp('brown_concrete'))
+    sign(m, '図書館', 24, 33, 9, sp('white_concrete'), sp('brown_concrete'))
     # 本棚の迷路 x 4..30 / z 4..22（セル13×9、壁は本棚 高さ3）
     cw, ch, X0, Z0 = 13, 9, 4, 4
     seen = {(0, 0)}; stack = [(0, 0)]; open_ = set()
@@ -268,7 +296,7 @@ def school():
     m.fill(2, 0, 2, 39, 0, 24, sp('light_gray_terracotta'))
     building(m, 2, 2, 39, 24, 7, ax, wall=sp('white_concrete'), accent=sp('green_concrete'), step=5, auto=False, lights=False)
     m.fill(ax - 4, 1, 24, ax + 3, 1, 24, AIR)
-    sign(m, 'GYM', ax, 24, 11, sp('white_concrete'), sp('green_concrete'))
+    sign(m, '体育館', ax, 24, 10, sp('white_concrete'), sp('green_concrete'))
     # 廊下・玄関ホール z 14..23
     m.checker(0, 3, 14, 38, 23, sp('light_gray_terracotta'), sp('white_terracotta'), 2)
     for x in list(range(3, 13)) + list(range(26, 38)):
@@ -416,7 +444,7 @@ def station():
     # 駅員室・ベンチ
     m.fill(58, 1, 18, 64, 2, 18, sp('white_concrete')); m.fill(58, 3, 18, 64, 3, 18, GL)
     for x in (68, 70, 72): m.put(x, 1, 19, P('chair', facing='north'))
-    sign(m, 'STATION', ax, 21, 9, sp('white_concrete'), sp('blue_concrete'))
+    sign(m, 'メイワク駅', ax, 21, 9, sp('white_concrete'), sp('blue_concrete'))
     lamp(m, 1, 22); lamp(m, 78, 22)
     for (x, z) in [(36, 19), (46, 19), (61, 19), (40, 14), (40, 6)]:
         m.npc('STATION_STAFF', x, 1, z, 4)
@@ -497,7 +525,7 @@ def park():
         for x in (0, 55):
             m.put(x, 1, z, sp('oak_leaves', persistent=True, distance=7))
     m.fill(24, 1, 53, 31, 1, 53, AIR); m.fill(24, 2, 53, 31, 2, 53, AIR)
-    sign(m, 'PARK', 28, 53, 7, sp('white_concrete'), sp('green_concrete'))
+    sign(m, '公園', 28, 53, 7, sp('white_concrete'), sp('green_concrete'))
     for (x, z) in [(26, 46), (30, 40), (22, 28), (34, 28), (28, 22), (12, 28), (44, 28), (30, 10), (10, 14), (46, 44), (8, 42), (28, 50)]:
         m.npc('PARK_VISITOR', x, 1, z, 8)
     m.exit(ax, 1, 55); m.spawn(ax, 1, 48)
@@ -511,7 +539,7 @@ def arcade():
     base(m, ax)
     m.checker(0, 2, 2, 33, 25, sp('black_concrete'), sp('purple_concrete'), 2)
     building(m, 2, 2, 33, 25, 6, ax, wall=sp('black_concrete'), accent=sp('magenta_concrete'), glass=sp('magenta_stained_glass'), ceil=sp('black_concrete'), lights=False, step=5)
-    sign(m, 'GAME', ax, 25, 10, sp('yellow_concrete'), sp('black_concrete'))
+    sign(m, 'ゲーセン', ax, 25, 9, sp('yellow_concrete'), sp('black_concrete'))
     neon = [sp('pearlescent_froglight', axis='y'), sp('verdant_froglight', axis='y'), sp('ochre_froglight', axis='y'), sp('sea_lantern')]
     for i, x in enumerate(range(4, 32, 3)):
         for z in range(4, 25, 4):
@@ -560,7 +588,7 @@ def cinema():
     m.clear(ax - 4, 1, 29, ax + 3, 8, 29)
     for x in range(ax - 4, ax + 4):
         pl(m, 1, x, 29, 'auto_door', facing='south')
-    sign(m, 'CINEMA', ax, 29, 13, sp('yellow_concrete'), sp('red_concrete'))
+    sign(m, 'シネマ', ax, 29, 12, sp('yellow_concrete'), sp('red_concrete'))
     # ロビー z 20..28
     m.checker(0, 3, 20, 36, 28, sp('red_wool'), sp('black_wool'), 2)
     for x in range(3, 38):

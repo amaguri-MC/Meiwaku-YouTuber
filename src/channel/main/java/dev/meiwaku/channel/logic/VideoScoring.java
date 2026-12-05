@@ -41,9 +41,12 @@ public final class VideoScoring {
 	 * @param seed       動画IDから作る種（同じ種なら同じ結果）
 	 * @param buzzChance バズる確率（通常 {@link #DEFAULT_BUZZ_CHANCE}。テストでは 0 にもできる）
 	 */
-	public record Input(List<Recording.Header> clips, long subscribers, Map<String, Integer> pastUses, long seed, double buzzChance) {
+	public record Input(List<Recording.Header> clips, long subscribers, Map<String, Integer> pastUses, long seed, double buzzChance, double channelFlame) {
+		public Input(List<Recording.Header> clips, long subscribers, Map<String, Integer> pastUses, long seed, double buzzChance) {
+			this(clips, subscribers, pastUses, seed, buzzChance, 0.0);
+		}
 		public Input(List<Recording.Header> clips, long subscribers, Map<String, Integer> pastUses, long seed) {
-			this(clips, subscribers, pastUses, seed, DEFAULT_BUZZ_CHANCE);
+			this(clips, subscribers, pastUses, seed, DEFAULT_BUZZ_CHANCE, 0.0);
 		}
 	}
 
@@ -148,17 +151,19 @@ public final class VideoScoring {
 		// --- 6. 炎上度 ---
 		double flame = 0;
 		for (Tag t : tags) {
-			double f = t.type().flame * t.intensity() * FLAME_SCALE;
+			double raw = t.type().flame * t.intensity();
 			// 悪さは映っていなくても少し炎上する。良いことは映っている（onCamera）ものだけが好感度を戻す
-			if (f > 0) flame += f * (t.onCamera() ? 1.0 : 0.3);
-			else if (t.onCamera()) flame += f;
+			if (raw > 0) flame += raw * FLAME_SCALE * (t.onCamera() ? 1.0 : 0.3);
+			else if (t.onCamera()) flame += raw * ChannelBalance.RECOVER_SCALE;
 		}
 		flame = Math.max(-ChannelBalance.RECOVER_CAP_PER_VIDEO, Math.min(FLAME_CAP_PER_VIDEO, flame));
 
 		// --- 7. 再生数 ---
 		long seed = in.seed();
 		double mult = Math.sqrt(1.0 + Math.max(0, in.subscribers()) / ChannelBalance.VIEW_SUBS_SCALE);
-		double heat = 1.0 + Math.min(0.4, Math.max(0, flame) * 0.006);
+		// 炎上商法: 動画自体が燃えている（今回の炎上度）か、チャンネルの炎上度が高いと再生が少し増える
+		double heat = 1.0 + Math.min(0.1, Math.max(0, flame) * 0.004)
+			+ (in.channelFlame() >= ChannelBalance.HOT_FLAME ? ChannelBalance.HOT_VIEW_BONUS : 0.0);
 		double noise = 0.8 + 0.5 * rand(seed, 1);
 		boolean buzz = score > 20.0 && rand(seed, 2) < in.buzzChance();
 		double buzzMult = buzz ? ChannelBalance.BUZZ_MIN + ChannelBalance.BUZZ_RANGE * Math.pow(rand(seed, 3), 2.0) : 1.0;

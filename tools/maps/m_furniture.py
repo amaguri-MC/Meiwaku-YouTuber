@@ -63,15 +63,12 @@ def build():
     m.clear(69, 1, 4, 69, 4, 7)
     m.fill(69, 5, 4, 69, 5, 7, sp('green_concrete'))
     m.fill(70, 0, 3, 71, 0, 8, sp('stone_bricks'))
-    # 看板 FURNITURE（屋上の文字壁）
-    tw = Map.text_width('FURNITURE')
+    # 看板 カグノ（屋上の看板壁）
+    tw, th = Map.jsize('カグノ', 12)
     sx = 36 - tw // 2
-    m.fill(sx - 2, 11, 54, sx + tw + 1, 15, 54, blue)
-    m.fill(sx - 2, 11, 54, sx + tw + 1, 11, 54, yel); m.fill(sx - 2, 15, 54, sx + tw + 1, 15, 54, yel)
-    for x in (sx - 2, sx + tw + 1):
-        m.fill(x, 11, 53, x, 15, 54, yel)
-    m.fill(sx - 2, 11, 53, sx + tw + 1, 15, 53, blue)
-    m.text('FURNITURE', sx, 11, 55, yel)
+    m.fill(sx - 3, 11, 54, sx + tw + 2, 11 + th + 1, 54, blue)
+    m.fill(sx - 3, 11, 54, sx + tw + 2, 11, 54, yel); m.fill(sx - 3, 11 + th + 1, 54, sx + tw + 2, 11 + th + 1, 54, yel)
+    m.jtext('カグノ', sx, 12, 55, yel, px=12)
     # 照明
     for z in range(4, 52, 8):
         for x in range(4, 69, 8):

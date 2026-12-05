@@ -18,9 +18,9 @@ REG = {  # 名前: (x, y, w, h) 64x64 テクスチャ上の領域（px）
     'PLAST': (48, 16, 16, 16), 'LOGO': (0, 32, 32, 16), 'SEAT': (0, 48, 32, 16), 'HUB': (32, 32, 16, 16),
     'STEEL': (48, 32, 16, 16), 'SEATB': (32, 48, 16, 16),
 }
-PIVOT_Y = 5.0      # キャスター旋回軸の高さ
-AXLE_Y = 2.1       # 車軸（車輪中心）の高さ
-WHEELS = [(3.5, 3.4, False), (12.5, 3.4, False), (3.5, 12.8, True), (12.5, 12.8, True)]  # x, z, 前輪(首振り)か
+PIVOT_Y = 3.5      # キャスター旋回軸の高さ
+AXLE_Y = 1.4       # 車軸（車輪中心）の高さ
+WHEELS = [(3.0, -0.5, False), (13.0, -0.5, False), (3.5, 18.0, True), (12.5, 18.0, True)]  # x, z, 前輪(首振り)か
 
 # ------------------------------------------------------------------ テクスチャ
 def lerp(a, b, t):
@@ -213,83 +213,92 @@ def box(a, b, mat, faces=None, rot=None, uv=None):
 
 
 def body_elements():
+    """前後 約26px・高さ 約18px・幅 約14px。側面は水平な上辺の1枚の金網板（底は前へ緩く上がる。0.1px 刻みの目に見えない継ぎ目）。"""
     E = []
     CH, RD = 'CHROME', 'RED'
-    # --- 下段フレーム（レール）と荷台（金網のトレー）
-    for x in (3.0, 12.0):
-        E.append(box((x, 5.0, 2.4), (x + 1.0, 6.0, 14.0), CH))
-    E.append(box((4.0, 5.0, 3.0), (12.0, 6.0, 4.0), CH))
-    E.append(box((4.0, 5.0, 12.0), (12.0, 6.0, 13.0), CH))
-    E.append(box((3.0, 5.2, 13.6), (13.0, 6.0, 14.6), CH))                     # 前バンパー
-    for x0, x1 in ((4.0, 8.0), (8.0, 12.0)):                                   # 下段の荷台（金網）
-        for z0, z1 in ((3.5, 8.5), (8.5, 13.5)):
-            E.append(box((x0, 6.0, z0), (x1, 6.4, z1), 'MESH', faces=['up', 'down']))
-    # --- 支柱
-    for x in (3.0, 12.0):
-        E.append(box((x, 6.0, 12.8), (x + 1.0, 7.5, 13.8), CH))                # 前
-        E.append(box((x, 6.0, 2.4), (x + 1.0, 16.8, 3.4), CH))                 # 後ろ（ハンドルまで立ち上がる）
-    # --- かごの底（金網）
-    for x0, x1 in ((3.5, 8.0), (8.0, 12.5)):
-        for z0, z1 in ((3.5, 8.5), (8.5, 13.5)):
-            E.append(box((x0, 7.5, z0), (x1, 8.0, z1), 'MESH', faces=['up', 'down']))
-    E.append(box((3.0, 7.4, 3.4), (13.0, 7.9, 3.9), CH))                        # 底の枠（後ろ）
-    E.append(box((3.0, 7.4, 13.0), (13.0, 7.9, 13.5), CH))                      # 底の枠（前）
-    # --- 側面（前が低く後ろが高い台形。2uv 刻みの階段＋クロームの縁）
-    tops = [15.5, 14.5, 13.5, 12.5, 11.5]
-    for i, top in enumerate(tops):
-        z0 = 3.5 + i * 2.0
-        for x in (3.0, 12.5):
-            E.append(box((x, 8.0, z0), (x + 0.5, top, z0 + 2.0), 'MESH', faces=['east', 'west']))
-            E.append(box((x - 0.2, top, z0), (x + 0.7, top + 0.6, z0 + 2.0), CH))   # 上の縁
-    # --- 後ろの壁（高い）と前の扉（低い）
-    for x0, x1 in ((3.5, 8.0), (8.0, 12.5)):
-        E.append(box((x0, 8.0, 3.0), (x1, 16.0, 3.5), 'MESH', faces=['north', 'south']))
-        E.append(box((x0, 8.0, 13.5), (x1, 11.0, 14.0), 'MESH', faces=['north', 'south']))
-    E.append(box((3.0, 16.0, 3.0), (13.0, 16.6, 3.6), CH))
-    E.append(box((3.0, 11.0, 13.4), (13.0, 11.6, 14.1), CH))
-    # --- 持ち手（赤い樹脂。両端はクロームの金具）
-    E.append(box((3.6, 16.8, 1.4), (12.4, 18.0, 3.4), RD))
-    E.append(box((4.2, 18.0, 1.8), (11.8, 18.3, 3.0), RD))
-    for x in (3.0, 12.4):
-        E.append(box((x, 16.8, 1.4), (x + 0.6, 18.0, 3.4), CH))
-    # --- 子ども用の折りたたみ座席（後ろの壁に畳んだ状態。足穴は透明）
-    E.append(box((4.0, 10.4, 3.5), (12.0, 14.4, 4.1), 'SEAT', faces=['south'], uv={'south': uvreg('SEAT')}))
-    E.append(box((4.0, 10.4, 3.5), (12.0, 14.4, 4.1), 'SEATB', faces=['north', 'east', 'west', 'up', 'down']))
-    E.append(box((3.8, 14.4, 3.3), (12.2, 15.0, 4.4), CH))                      # ヒンジの棒
-    # --- 店のロゴ札（後ろ側と左右）
-    E.append(box((4.0, 10.0, 2.7), (12.0, 14.0, 3.0), 'LOGO', faces=['north'], uv={'north': uvreg('LOGO')}))
-    E.append(box((4.0, 10.0, 2.7), (12.0, 14.0, 3.0), 'PLAST', faces=['south', 'east', 'west', 'up', 'down']))
-    lg = uvreg('LOGO')
-    crop = [lg[0], lg[1] + 0.5, lg[2], lg[3] - 0.5]
-    E.append(box((13.0, 8.4, 4.0), (13.3, 11.4, 12.0), 'LOGO', faces=['east'], uv={'east': crop}))
-    E.append(box((13.0, 8.4, 4.0), (13.3, 11.4, 12.0), 'PLAST', faces=['west', 'north', 'south', 'up', 'down']))
-    E.append(box((2.7, 8.4, 4.0), (3.0, 11.4, 12.0), 'LOGO', faces=['west'], uv={'west': crop}))
-    E.append(box((2.7, 8.4, 4.0), (3.0, 11.4, 12.0), 'PLAST', faces=['east', 'north', 'south', 'up', 'down']))
+    N = 11                      # 側面・底の分割数（2px 刻み）
+    Z0 = -2.5                   # かごの後端
+    TOP = 13.8                  # 側面の上辺（水平）
+    for i in range(N):
+        z0 = Z0 + 2.0 * i
+        z1 = z0 + 2.0
+        inset = 0.1 * i                     # 後ろ幅14 → 前幅12
+        yt = 6.4 + 0.1 * i                  # 底面の上面（前へ 1px 上がる）
+        wl, er = 1.0 + inset, 14.5 - inset  # 左右の壁の外側の位置
+        E.append(box((wl, yt - 0.4, z0), (wl + 0.5, TOP, z1), 'MESH', faces=['east', 'west']))
+        E.append(box((er, yt - 0.4, z0), (er + 0.5, TOP, z1), 'MESH', faces=['east', 'west']))
+        E.append(box((wl - 0.1, TOP, z0), (wl + 0.6, TOP + 0.7, z1), CH))   # 上縁のパイプ（左）
+        E.append(box((er - 0.1, TOP, z0), (er + 0.6, TOP + 0.7, z1), CH))   # 上縁のパイプ（右）
+        for xa, xb in ((wl + 0.5, 8.0), (8.0, er)):                         # 底（金網）
+            E.append(box((xa, yt - 0.4, z0), (xb, yt, z1), 'MESH', faces=['up', 'down']))
+    # 後ろの壁（幅14）と上縁、前の扉（低く狭い・幅12）
+    for xa, xb in ((1.5, 8.0), (8.0, 14.5)):
+        E.append(box((xa, 6.0, -3.0), (xb, TOP, -2.5), 'MESH', faces=['north', 'south']))
+    E.append(box((1.0, TOP, -3.4), (15.0, TOP + 0.7, -2.6), CH))
+    for xa, xb in ((2.5, 8.0), (8.0, 13.5)):
+        E.append(box((xa, 7.0, 19.5), (xb, 11.5, 20.0), 'MESH', faces=['north', 'south']))
+    E.append(box((2.0, 11.5, 19.4), (14.0, 12.1, 20.1), CH))
+    # 下のフレーム（レール）・バンパー
+    for x in (2.2, 12.8):
+        E.append(box((x, 4.9, -3.6), (x + 1.0, 5.7, 19.5), CH))
+    E.append(box((2.2, 4.9, -4.0), (13.8, 5.7, -3.0), CH))
+    E.append(box((2.2, 4.9, 18.6), (13.8, 5.7, 19.5), CH))
+    E.append(box((2.4, 5.0, 19.5), (13.6, 5.6, 20.4), CH))
+    for x in (2.2, 12.8):                                                    # 前の支柱（フレーム→かごの底）
+        E.append(box((x, 5.7, 18.6), (x + 0.9, 6.9, 19.5), CH))
+    # 下段の荷台（車輪の少し上、前後いっぱいの水平な網棚）
+    for xa, xb in ((4.3, 8.0), (8.0, 11.7)):
+        for k in range(5):
+            z0 = -1.5 + 4.0 * k
+            E.append(box((xa, 3.6, z0), (xb, 4.0, z0 + 4.0), 'MESH', faces=['up', 'down']))
+    for x in (4.0, 11.4):
+        E.append(box((x, 3.5, -1.5), (x + 0.6, 4.3, 18.5), CH))
+        for z in (-1.5, 17.9):
+            E.append(box((x, 4.3, z), (x + 0.6, 4.9, z + 0.6), CH))
+    # 車輪とフレームをつなぐ細い金具（1px）
+    for (wx, wz, _f) in WHEELS:
+        E.append(box((wx - 0.45, PIVOT_Y, wz - 0.45), (wx + 0.45, 4.9, wz + 0.45), CH))
+    # 後ろの柱（細く）と持ち手の赤いバー
+    for x in (1.0, 14.1):
+        E.append(box((x, 5.7, -4.3), (x + 0.9, 16.0, -3.4), CH))
+    E.append(box((2.2, 16.0, -5.0), (13.8, 17.2, -3.0), RD))
+    E.append(box((2.8, 17.2, -4.6), (13.2, 17.5, -3.4), RD))
+    for x in (1.0, 13.8):
+        E.append(box((x, 16.0, -5.0), (x + 1.2, 17.2, -3.0), CH))
+    # 子ども用の折りたたみ座席（後ろ側のかごの内側に畳んだ板。足穴は透明）
+    E.append(box((4.0, 8.6, -2.5), (12.0, 12.6, -1.9), 'SEAT', faces=['south'], uv={'south': uvreg('SEAT')}))
+    E.append(box((4.0, 8.6, -2.5), (12.0, 12.6, -1.9), 'SEATB', faces=['north', 'east', 'west', 'up', 'down']))
+    E.append(box((3.8, 12.6, -2.6), (12.2, 13.2, -1.6), CH))
+    # 店のロゴ札（側面の後ろ寄りに小さく）
+    E.append(box((15.0, 8.6, 0.5), (15.25, 11.6, 6.5), 'LOGO', faces=['east'], uv={'east': uvreg('LOGO')}))
+    E.append(box((15.0, 8.6, 0.5), (15.25, 11.6, 6.5), 'PLAST', faces=['west', 'north', 'south', 'up', 'down']))
+    E.append(box((0.75, 8.6, 0.5), (1.0, 11.6, 6.5), 'LOGO', faces=['west'], uv={'west': uvreg('LOGO')}))
+    E.append(box((0.75, 8.6, 0.5), (1.0, 11.6, 6.5), 'PLAST', faces=['east', 'north', 'south', 'up', 'down']))
     return E
 
 
 def fork_elements():
-    """首振り部。原点（8,8,8）=旋回軸の中心。上の板が y=8、車軸は 8-(PIVOT_Y-AXLE_Y)。"""
+    """首振り部。原点（8,8,8）=旋回軸。上の板の上面が y=8、車軸は 8-(PIVOT_Y-AXLE_Y)。"""
     ax = 8 - (PIVOT_Y - AXLE_Y)
-    E = [box((6.8, 7.4, 6.8), (9.2, 8.0, 9.2), 'STEEL'), box((7.5, 8.0, 7.5), (8.5, 8.6, 8.5), 'CHROME')]
+    E = [box((7.1, 7.5, 7.1), (8.9, 8.0, 8.9), 'STEEL')]
     for s in (-1, 1):
-        x0, x1 = (8 + 1.15, 8 + 1.5) if s > 0 else (8 - 1.5, 8 - 1.15)
-        E.append(box((x0, ax - 0.5, 7.4), (x1, 7.4, 8.6), 'STEEL'))
+        x0, x1 = (8 + 0.9, 8 + 1.2) if s > 0 else (8 - 1.2, 8 - 0.9)
+        E.append(box((x0, ax - 0.4, 7.5), (x1, 7.5, 8.5), 'STEEL'))
     return E
 
 
 def wheel_elements():
-    """車輪。原点（8,8,8）=車軸。四角2枚を45度ずらした八角形の輪郭＋ハブ。"""
+    """小さな車輪（直径 約3.5px）。四角2枚を45度ずらした輪郭＋スポーク。原点=車軸。"""
     tr = ['north', 'south', 'up', 'down']
     E = []
-    for half, ang in ((1.6, 0), (1.3, 45)):
-        e = box((7.3, 8 - half, 8 - half), (8.7, 8 + half, 8 + half), 'TREAD', faces=tr)
+    for half, ang in ((1.3, 0), (1.05, 45)):
+        e = box((7.45, 8 - half, 8 - half), (8.55, 8 + half, 8 + half), 'TREAD', faces=tr)
         e['faces']['east'] = {'uv': uvreg('HUB'), 'texture': '#0'}
         e['faces']['west'] = {'uv': uvreg('HUB'), 'texture': '#0'}
         if ang:
             e['rotation'] = {'angle': ang, 'axis': 'x', 'origin': [8, 8, 8]}
         E.append(e)
-    E.append(box((6.95, 7.55, 6.6), (9.05, 8.45, 9.4), 'CHROME'))   # 横ばしご状のスポーク（回転が見える）
+    E.append(box((7.2, 7.7, 7.2), (8.8, 8.3, 8.8), 'CHROME'))
     return E
 
 
@@ -424,7 +433,7 @@ def render_view(quads, tex, theta, phi, size=560, ss=2):
     u = np.cross(c, r)
     ctr = np.array([8.0, 8.5, 8.0])
     N = size * ss
-    scale = N / 27.0
+    scale = N / 33.0
     zb = np.full((N, N), -1e9)
     img = np.zeros((N, N, 4), dtype=np.uint8)
     T = np.array(tex)

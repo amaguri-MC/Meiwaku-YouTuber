@@ -182,6 +182,26 @@ class Map:
             c += 5 + gap
         return c - gap
 
+    def jtext(self, s, x, y, z, b, view='S', px=8):
+        """日本語（カタカナ・漢字）の看板文字。y は最下段、x,z は左端。幅と高さを返す。"""
+        bm = jbitmap(s, px)
+        h = len(bm)
+        for r, row in enumerate(bm):
+            for k, v in enumerate(row):
+                if not v:
+                    continue
+                yy = y + (h - 1 - r)
+                if view == 'S': self.put(x + k, yy, z, b)
+                elif view == 'N': self.put(x - k, yy, z, b)
+                elif view == 'E': self.put(x, yy, z - k, b)
+                else: self.put(x, yy, z + k, b)
+        return len(bm[0]), h
+
+    @staticmethod
+    def jsize(s, px=8):
+        bm = jbitmap(s, px)
+        return len(bm[0]), len(bm)
+
     @staticmethod
     def text_width(s, gap=1):
         return sum((5 if ch in FONT else 2) + gap for ch in s) - gap
@@ -300,3 +320,23 @@ _G = {
  '-': ["     ", "     ", "#####", "     ", "     "], ' ': ["  ", "  ", "  ", "  ", "  "],
 }
 FONT = _G
+
+_JF = {}
+
+
+def jbitmap(s, px, th=100):
+    """日本語の文字列を px ピクセル高さのビットマップ（行のリスト）にする（生成時だけ使う）。"""
+    key = (s, px, th)
+    if key in _JF:
+        return _JF[key]
+    from PIL import Image, ImageDraw, ImageFont
+    f = ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc', px, index=0)
+    w = int(f.getlength(s)) + 6
+    im = Image.new('L', (w, px + 8), 0)
+    ImageDraw.Draw(im).text((2, 2), s, font=f, fill=255)
+    im = im.point(lambda v: 255 if v > th else 0)
+    im = im.crop(im.getbbox())
+    bm = [[1 if im.getpixel((x, y)) else 0 for x in range(im.width)] for y in range(im.height)]
+    _JF[key] = bm
+    return bm
+

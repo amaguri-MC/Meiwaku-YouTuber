@@ -12,7 +12,7 @@ public final class ChannelBalance {
 	/** 撮れ高→再生数は少し上向きのカーブ（撮れ高が半分なら再生数は約 0.4 倍）。基準の撮れ高は「30 秒に撮れ高を詰め込んだ動画」くらい。 */
 	public static final double VIEW_SCORE_EXP = 1.3, VIEW_SCORE_REF = 900.0;
 	/** 登録者による伸び (1 + subs/これ)^0.5。 */
-	public static final double VIEW_SUBS_SCALE = 270;
+	public static final double VIEW_SUBS_SCALE = 400;
 	/** バズる確率と倍率（5〜20 倍）。 */
 	public static final double BUZZ_CHANCE = 0.04;
 	public static final double BUZZ_MIN = 5.0, BUZZ_RANGE = 15.0;
@@ -27,14 +27,25 @@ public final class ChannelBalance {
 	public static final double AGAIN_PER_USE = 0.04, AGAIN_MAX = 0.4;
 
 	// --- お金（再生数とは別係数。1 本目で最安の道具が 2〜3 個、5 本目くらいでドローン） ---
-	public static final double YEN_PER_VIEW = 0.053;
+	public static final double YEN_PER_VIEW = 0.058;
 
 	// --- 炎上 ---
-	public static final double FLAME_SCALE = 1.3;
+	public static final double FLAME_SCALE = 0.31;
 	public static final double FLAME_CAP_PER_VIDEO = 70.0;
 	public static final double BAN_FLAME = 100.0;
 	/** 良いことの動画 1 本で下がる炎上度の上限。 */
-	public static final double RECOVER_CAP_PER_VIDEO = 60.0;
+	public static final double RECOVER_CAP_PER_VIDEO = 35.0;
+	/** 良いこと（flame がマイナス）の効き。回復動画 1 本で炎上度が 20〜30 ポイント下がる。 */
+	public static final double RECOVER_SCALE = 0.8;
+	/** アップロードのたびに炎上度が収まる割合（今の炎上度 × これ）。軽い悪さ連打は頭打ち（約50%）、悪質だけ詰めた動画は 10 本目前後で BAN。 */
+	public static final double FLAME_SETTLE_PER_UPLOAD = 0.05;
+	/** 炎上度がこれ以上（%）のとき再生数にボーナス（炎上商法）。 */
+	public static final double HOT_FLAME = 50.0, HOT_VIEW_BONUS = 0.20;
+
+	/** アップ前の炎上度 + 今回の増減 → アップ後の炎上度（0 未満にはならない）。 */
+	public static double flameAfterUpload(double before, double gain) {
+		return Math.max(0.0, before * (1.0 - FLAME_SETTLE_PER_UPLOAD) + gain);
+	}
 	/** 警告の段階（炎上度 %）。アップ後に初めて越えたとき警告。 */
 	public static final double[] WARN_FLAME = {50.0, 80.0, 95.0};
 

@@ -26,9 +26,9 @@ import net.minecraft.world.item.ItemStack;
  */
 public class ShoppingCartRenderer extends EntityRenderer<ShoppingCartEntity, ShoppingCartRenderer.CartRenderState> {
 	// gen_cart.py の WHEELS / PIVOT_Y / AXLE_Y と一致させる（モデル px）
-	private static final float[][] WHEELS = {{3.5F, 3.4F, 0F}, {12.5F, 3.4F, 0F}, {3.5F, 12.8F, 1F}, {12.5F, 12.8F, 1F}};
-	private static final float PIVOT_Y = 5.0F;
-	private static final float AXLE_Y = 2.1F;
+	private static final float[][] WHEELS = {{3.0F, -0.5F, 0F}, {13.0F, -0.5F, 0F}, {3.5F, 18.0F, 1F}, {12.5F, 18.0F, 1F}};
+	private static final float PIVOT_Y = 3.5F;
+	private static final float AXLE_Y = 1.4F;
 
 	public static class CartRenderState extends EntityRenderState {
 		public final ItemStackRenderState body = new ItemStackRenderState();

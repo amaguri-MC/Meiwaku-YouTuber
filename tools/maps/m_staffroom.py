@@ -33,10 +33,10 @@ def build():
     m.fill(DOOR0 - 1, 6, 33, DOOR1 + 1, 6, 34, sp('smooth_quartz_slab', type='top'))
     for x in (DOOR0 - 1, DOOR1 + 1):
         m.fill(x, 1, 34, x, 5, 34, qp)
-    tw = Map.text_width('SCHOOL'); sx = 24 - tw // 2
-    m.fill(sx - 2, 8, 32, sx + tw + 1, 12, 32, sp('green_concrete'))
-    m.fill(sx - 2, 8, 32, sx + tw + 1, 8, 32, sp('white_concrete')); m.fill(sx - 2, 12, 32, sx + tw + 1, 12, 32, sp('white_concrete'))
-    m.text('SCHOOL', sx, 8, 33, white)
+    tw, th = Map.jsize('メイワク学園', 9); sx = 24 - tw // 2
+    m.fill(sx - 2, 8, 32, sx + tw + 1, 8 + th + 1, 32, sp('green_concrete'))
+    m.fill(sx - 2, 8, 32, sx + tw + 1, 8, 32, sp('white_concrete')); m.fill(sx - 2, 8 + th + 1, 32, sx + tw + 1, 8 + th + 1, 32, sp('white_concrete'))
+    m.jtext('メイワク学園', sx, 9, 33, white, px=9)
     # 国旗ポール・校庭
     m.fill(6, 1, 34, 6, 8, 34, sp('iron_bars')); m.fill(7, 7, 34, 9, 8, 34, sp('white_wool')); m.put(8, 7, 34, sp('red_wool'))
     m.fill(40, 1, 34, 40, 4, 34, sp('oak_fence')); m.put(40, 5, 34, sp('lantern'))

@@ -36,11 +36,11 @@ def build():
         m.fill(x, 1, 39, x, 5, 39, sp('quartz_pillar', axis='y'))
     for x in range(DOOR0 + 1, DOOR1, 3):
         m.put(x, 5, 38, sp('lantern', hanging=True))
-    # 屋上看板 OFFICE
-    tw = Map.text_width('OFFICE'); sx = 28 - tw // 2
-    m.fill(sx - 2, 8, 37, sx + tw + 1, 13 - 1, 37, gray)
-    m.fill(sx - 2, 8, 37, sx + tw + 1, 12, 37, sp('blue_concrete'))
-    m.text('OFFICE', sx, 8, 38, white)
+    # 屋上看板（オフィス）
+    tw, th = Map.jsize('メイワク商事', 9); sx = 28 - tw // 2
+    m.fill(sx - 2, 8, 37, sx + tw + 1, 8 + th + 1, 37, sp('blue_concrete'))
+    m.fill(sx - 2, 8, 37, sx + tw + 1, 8, 37, sp('light_gray_concrete'))
+    m.jtext('メイワク商事', sx, 9, 38, white, px=9)
     # 屋上設備
     for (x, z) in [(8, 8), (14, 8), (40, 20), (46, 20)]:
         m.fill(x, 8, z, x + 2, 9, z + 2, sp('iron_block'))

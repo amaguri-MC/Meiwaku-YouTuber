@@ -20,6 +20,10 @@ public class ChannelTest {
 		return new Recording.Header(UUID.randomUUID(), UUID.randomUUID(), "tester", "minecraft:overworld", 0L, dur, selfie, talk, List.of(tags));
 	}
 
+	static VideoScoring.Result score(List<Recording.Header> clips, long subs, Map<String, Integer> past, long seed, double buzz, double channelFlame) {
+		return VideoScoring.score(new VideoScoring.Input(clips, subs, past, seed, buzz, channelFlame));
+	}
+
 	static VideoScoring.Result score(List<Recording.Header> clips, long subs, Map<String, Integer> past, long seed, double buzz) {
 		return VideoScoring.score(new VideoScoring.Input(clips, subs, past, seed, buzz));
 	}
@@ -150,7 +154,7 @@ public class ChannelTest {
 		List<Recording.PrankTag> shelves = new ArrayList<>();
 		for (int i = 0; i < 6; i++) shelves.add(tag(PrankType.SHELF_COLLAPSE, 100 + i * 100, 1.5f, true));
 		VideoScoring.Result r = score(List.of(clip(1200, 0, 0, shelves.toArray(new Recording.PrankTag[0]))), 0, Map.of(), 1, 0);
-		check(r.flameGain() > 40 && r.flameGain() <= VideoScoring.FLAME_CAP_PER_VIDEO, "flame " + r.flameGain());
+		check(r.flameGain() > 8 && r.flameGain() <= VideoScoring.FLAME_CAP_PER_VIDEO, "flame " + r.flameGain());
 		double calm = score(List.of(clip(200, 0, 0, tag(PrankType.CONFETTI, 100, 1f, true))), 0, Map.of(), 1, 0).flameGain();
 		check(calm == 0.0, "confetti has no flame");
 		check(r.goodRate() < score(colaOnce(), 0, Map.of(), 1, 0).goodRate() + 0.4 && r.goodRate() >= 0.2, "good rate bounded");
@@ -326,29 +330,37 @@ public class ChannelTest {
 	static void testRecovery() {
 		long seed = 99;
 		Map<String, Integer> past = new HashMap<>();
-		VideoScoring.Result n1 = score(nasty3min(), 0, past, seed, 0);
-		double flame = Math.max(0, n1.flameGain());
-		System.out.printf("  【悪質→警告→回復】悪質1本目で炎上度 %.0f%%（警告段階 %d）%n", flame, ChannelBalance.warnLevelCrossed(0, flame));
-		check(ChannelBalance.warnLevelCrossed(0, flame) >= 1, "first nasty video triggers a warning");
-		check(flame < ChannelBalance.BAN_FLAME, "one nasty video alone does not ban");
-		// 同じ悪質動画をもう 1 本続けると BAN 圏
-		for (Map.Entry<String, Integer> e : n1.typeCounts().entrySet()) past.merge(e.getKey(), e.getValue(), Integer::sum);
-		VideoScoring.Result n2 = score(nasty3min(), 0, past, seed + 1, 0);
-		check(flame + n2.flameGain() >= ChannelBalance.BAN_FLAME, "two nasty videos in a row ban: " + (flame + n2.flameGain()));
-		// 警告を受けて回復動画に切り替える
-		int deeds = 0;
-		VideoScoring.Result g = score(goodDeed30(), 0, new HashMap<>(), seed, 0);
-		System.out.printf("    良いこと動画 1本: 炎上度 %.0f 変化 / 再生 %d / 撮れ高 %.0f%n", g.flameGain(), g.views(), g.score());
-		check(g.flameGain() < 0, "good-deed video lowers flame: " + g.flameGain());
-		check(g.score() > 0 && g.views() > 0, "good-deed video still gets views");
-		VideoScoring.Result base = score(good30(), 0, new HashMap<>(), seed, 0);
-		check(g.views() < base.views(), "good-deed video grows modestly (" + g.views() + " < " + base.views() + ")");
-		while (flame >= 30 && deeds < 10) {
-			flame = Math.max(0, flame + score(goodDeed30(), 0, new HashMap<>(), seed + deeds, 0).flameGain());
-			deeds++;
+		double flame = 0;
+		int n = 0, warned = 0;
+		StringBuilder trace = new StringBuilder();
+		while (flame < 60 && n < 20) {
+			VideoScoring.Result r = score(nasty3min(), 0, past, seed + n, 0, flame);
+			double next = ChannelBalance.flameAfterUpload(flame, r.flameGain());
+			int lv = ChannelBalance.warnLevelCrossed(flame, next);
+			if (lv > 0) { warned = Math.max(warned, lv); trace.append("[警告").append(lv).append("@").append(n + 1).append("本目]"); }
+			flame = next;
+			n++;
 		}
-		System.out.printf("    回復動画 %d本で炎上度 %.0f%% まで戻る（BANなし）%n", deeds, flame);
-		check(flame < 30 && deeds >= 1 && deeds <= 3, "recovers within 1-3 good-deed videos: " + deeds);
+		System.out.printf("  【悪質→警告→回復】悪質動画 %d本で炎上度 %.0f%%（%s）%n", n, flame, trace);
+		check(warned >= 1 && flame < ChannelBalance.BAN_FLAME, "warning comes before the ban");
+		// 回復動画 1 本で 20〜30 ポイント下がる
+		VideoScoring.Result g = score(goodDeed30(), 0, new HashMap<>(), seed, 0, flame);
+		double after = ChannelBalance.flameAfterUpload(flame, g.flameGain());
+		double drop = flame - after;
+		System.out.printf("    良いこと動画 1本: 炎上度 %.0f%% → %.0f%%（-%.0fポイント）/ 再生 %d / 撮れ高 %.0f%n", flame, after, drop, g.views(), g.score());
+		check(drop >= 20 && drop <= 32, "good-deed video drops flame by 20-30 points: " + drop);
+		check(g.score() > 0 && g.views() > 0, "good-deed video still gets views");
+		VideoScoring.Result base = score(good30(), 0, new HashMap<>(), seed, 0, 0);
+		check(g.views() < base.views(), "good-deed video grows modestly (" + g.views() + " < " + base.views() + ")");
+		// 警告を見て回復動画を挟むプレイなら悪質動画を延々続けても BAN にならない
+		Sim react = simulate(nasty3min(), true, 5, 240, 60);
+		System.out.printf("    悪質動画 + 警告で回復動画を挟む（60本）: BAN %d回 / 炎上度の最大 %.0f%%%n", react.bans(), react.flameMax()[0]);
+		check(react.bans() == 0, "reacting to warnings avoids the ban");
+		// 炎上商法: 炎上度 50% 以上だと再生が +20%
+		VideoScoring.Result cold = score(good30(), 0, new HashMap<>(), 3, 0, 10), hot = score(good30(), 0, new HashMap<>(), 3, 0, 60);
+		double hotRatio = hot.views() / (double) cold.views();
+		System.out.printf("    炎上度60%%の時の再生数は %.2f 倍%n", hotRatio);
+		check(hotRatio >= 1.15 && hotRatio <= 1.3, "hot channel gets +~20% views: " + hotRatio);
 		// 時間では減らない（1 時間放置しても 5 以下）
 		check(ChannelBalance.FLAME_DECAY_PER_SECOND * 3600 <= 5.0, "flame barely decays with time");
 		// 画面外（映っていない）の良いことは効かない
@@ -368,33 +380,35 @@ public class ChannelTest {
 		long subs = 0, money = 0, money1 = 0, money5 = 0, subs1 = 0, views1 = 0;
 		double flame = 0, clock = 0, flameMax = 0;
 		Map<String, Integer> past = new HashMap<>();
-		int silver = -1, gold = -1, bans = 0;
+		int silver = -1, gold = -1, bans = 0, firstBan = -1;
 		long silverSec = 0, goldSec = 0;
 		for (int n = 1; n <= maxVideos; n++) {
 			List<Recording.Header> video = reactive && flame >= ChannelBalance.WARN_FLAME[0] ? goodDeed30() : video0;
 			clock += cycleSeconds;
-			flame = Math.max(0, flame - cycleSeconds * ChannelBalance.FLAME_DECAY_PER_SECOND);
-			VideoScoring.Result r = score(video, subs, past, seedBase + n * 7919L, VideoScoring.DEFAULT_BUZZ_CHANCE);
+						VideoScoring.Result r = score(video, subs, past, seedBase + n * 7919L, VideoScoring.DEFAULT_BUZZ_CHANCE, flame);
 			subs += r.subscribersGained();
 			money += r.money();
 			for (Map.Entry<String, Integer> e : r.typeCounts().entrySet()) past.merge(e.getKey(), e.getValue(), Integer::sum);
 			if (n == 1) { money1 = money; subs1 = subs; views1 = r.views(); }
 			if (n == 5) money5 = money;
-			flame = Math.max(0, flame + r.flameGain());
+			flame = ChannelBalance.flameAfterUpload(flame, r.flameGain());
 			flameMax = Math.max(flameMax, flame);
 			if (flame >= ChannelBalance.BAN_FLAME) {
 				// BAN: 待ち時間なし。チャンネルを最初から（登録者・お金・使ったネタの記録をリセット）
 				bans++;
+				if (firstBan < 0) firstBan = n;
 				subs = 0; money = 0; flame = 0;
 				past.clear();
 			}
 			if (silver < 0 && subs >= ChannelBalance.SILVER_SUBS) { silver = n; silverSec = (long) clock; }
 			if (gold < 0 && subs >= ChannelBalance.GOLD_SUBS) { gold = n; goldSec = (long) clock; }
 		}
-		return new Sim(silver, silverSec, gold, goldSec, bans, subs, money1, money5, subs1, views1, new double[] {flameMax});
+		return new Sim(silver, silverSec, gold, goldSec, bans, subs, money1, money5, subs1, views1, new double[] {flameMax, firstBan});
 	}
 
 	static String hm(long sec) { return sec / 60 + "分"; }
+
+	static double medD(double[] a) { double[] b = a.clone(); Arrays.sort(b); return b[b.length / 2]; }
 
 	static long med(long[] a) { long[] b = a.clone(); Arrays.sort(b); return b[b.length / 2]; }
 
@@ -409,19 +423,20 @@ public class ChannelTest {
 			@SuppressWarnings("unchecked") List<Recording.Header> v = (List<Recording.Header>) cases[c][1];
 			int runs = 20;
 			Sim[] rs = new Sim[runs];
+			double[] fm = new double[runs], fb = new double[runs];
 			long[] sn = new long[runs], ss = new long[runs], gn = new long[runs], gs = new long[runs], bn = new long[runs], se = new long[runs], m1 = new long[runs], m5 = new long[runs], s1 = new long[runs], v1 = new long[runs];
 			for (int i = 0; i < runs; i++) {
-				rs[i] = simulate(v, c == 0 || c == 1, i * 1_000_003L + 11, 240, c == 2 ? 300 : 120);
+				rs[i] = simulate(v, false, i * 1_000_003L + 11, 240, c == 2 ? 300 : 120);
 				sn[i] = rs[i].silverN() < 0 ? 9999 : rs[i].silverN(); ss[i] = rs[i].silverSec();
 				gn[i] = rs[i].goldN() < 0 ? 9999 : rs[i].goldN(); gs[i] = rs[i].goldSec();
-				bn[i] = rs[i].bans(); se[i] = rs[i].subsEnd(); m1[i] = rs[i].money1(); m5[i] = rs[i].money5(); s1[i] = rs[i].subs1(); v1[i] = rs[i].views1();
+				fm[i] = rs[i].flameMax()[0]; fb[i] = rs[i].flameMax()[1] < 0 ? 9999 : rs[i].flameMax()[1]; bn[i] = rs[i].bans(); se[i] = rs[i].subsEnd(); m1[i] = rs[i].money1(); m5[i] = rs[i].money5(); s1[i] = rs[i].subs1(); v1[i] = rs[i].views1();
 			}
-			med[c] = new Sim((int) med(sn), med(ss), (int) med(gn), med(gs), (int) med(bn), med(se), med(m1), med(m5), med(s1), med(v1), null);
+			med[c] = new Sim((int) med(sn), med(ss), (int) med(gn), med(gs), (int) med(bn), med(se), med(m1), med(m5), med(s1), med(v1), new double[] {medD(fm), medD(fb)});
 			Sim m = med[c];
-			System.out.printf("  【%s】%n    1本目: 再生%d 登録者+%d お金%d円 / 5本までの累計お金%d円%n    銀(10万人): %s  金(100万人): %s  停止回数: %d回  (120本後の登録者 %d人)%n",
+			System.out.printf("  【%s】%n    1本目: 再生%d 登録者+%d お金%d円 / 5本までの累計お金%d円%n    銀(10万人): %s  金(100万人): %s  停止回数: %d回  (120本後の登録者 %d人)%n    炎上度の最大(中央値): %.0f%%  最初のBAN: %s%n",
 				cases[c][0], m.views1(), m.subs1(), m.money1(), m.money5(),
 				m.silverN() >= 9999 ? "届かない" : m.silverN() + "本 / " + hm(m.silverSec()),
-				m.goldN() >= 9999 ? "届かない" : m.goldN() + "本 / " + hm(m.goldSec()), m.bans(), m.subsEnd());
+				m.goldN() >= 9999 ? "届かない" : m.goldN() + "本 / " + hm(m.goldSec()), m.bans(), m.subsEnd(), m.flameMax()[0], m.flameMax()[1] >= 9999 ? "なし" : (int) m.flameMax()[1] + "本目");
 		}
 		Sim good = med[0], normal = med[1], empty = med[2], nasty = med[3], spam = med[4];
 		// 目標: 上手くいけば 30 分（7〜8 本）で銀、2 時間（約 30 本）で金
@@ -440,8 +455,11 @@ public class ChannelTest {
 		// 何も撮らない動画・同じネタ連打は伸びにくい
 		check(empty.silverN() >= 9999 && empty.subsEnd() < 300, "empty videos never grow the channel: " + empty.subsEnd());
 		check(spam.silverN() >= 9999 || spam.silverN() > normal.silverN() * 2, "same-prank spam is slow: " + spam.silverN());
-		// 炎上: 悪質連打だけが停止する
-		check(nasty.bans() >= 1, "nasty spree gets banned");
+		// 炎上は緩い: 色々混ざった上手い動画は何十本続けても BAN にならず、炎上度は 50% 前後で頭打ち
+		check(good.bans() == 0 && good.flameMax()[0] >= 30 && good.flameMax()[0] <= 65, "good play plateaus around 50% flame: " + good.flameMax()[0]);
+		check(normal.bans() == 0, "normal play never bans");
+		// 悪質ネタだけを詰め込んだ動画の連続は 10 本目前後で初めて BAN
+		check(nasty.flameMax()[1] >= 8 && nasty.flameMax()[1] <= 13, "nasty-only spree: first ban around the 10th video: " + nasty.flameMax()[1]);
 		// お金: 1 本目で最安の道具が 2〜3 個、5 本目くらいでドローン
 		check(good.money1() >= 2 * 120 && good.money1() <= 3 * 150 + 150, "first video buys 2-3 cheap props: " + good.money1());
 		check(good.money5() >= 4000 && good.money5() <= 30000, "5 videos buy the drone: " + good.money5());

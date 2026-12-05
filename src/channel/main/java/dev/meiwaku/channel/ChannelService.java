@@ -250,7 +250,7 @@ public final class ChannelService {
 		// --- 採点 ---
 		UUID vid = UUID.randomUUID();
 		long seed = vid.getMostSignificantBits() ^ vid.getLeastSignificantBits();
-		VideoScoring.Result r = VideoScoring.score(new VideoScoring.Input(headers, ch.subs, ch.typeUses, seed));
+		VideoScoring.Result r = VideoScoring.score(new VideoScoring.Input(headers, ch.subs, ch.typeUses, seed, VideoScoring.DEFAULT_BUZZ_CHANCE, ch.flame));
 		List<VideoScoring.Tag> tags = VideoScoring.mergeTags(headers);
 		boolean repeated = false;
 		for (Map.Entry<String, Integer> e : r.typeCounts().entrySet())
@@ -272,7 +272,7 @@ public final class ChannelService {
 		ch.trim();
 		for (Map.Entry<String, Integer> e : r.typeCounts().entrySet()) ch.typeUses.merge(e.getKey(), e.getValue(), Integer::sum);
 		double flameBefore = ch.flame;
-		ch.flame = Math.max(0.0, ch.flame + r.flameGain());
+		ch.flame = ChannelBalance.flameAfterUpload(ch.flame, r.flameGain());
 
 		// --- SDカードを空にする（選んだクリップを抜く） ---
 		clearClips(p, chosen, headers);

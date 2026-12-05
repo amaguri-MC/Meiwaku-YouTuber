@@ -14,7 +14,7 @@ item furniture 2 72 96
 item staffroom 2 128 76
 item school 2 168 68
 item family_restaurant 2 212 68
-item convenience 2 236 60
+item convenience 2 240 70
 item park 2 296 96
 item home 2 338 62
 item house1 2 358 58

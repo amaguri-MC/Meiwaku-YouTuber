@@ -91,7 +91,7 @@ public class ShoppingCartEntity extends Entity {
 	/** 運転手は後ろ（ハンドル側）、mob はカゴの中。足元がちょうどその位置に来るよう乗り手の取り付け点を足しておく。 */
 	@Override
 	public Vec3 getPassengerRidingPosition(Entity passenger) {
-		Vec3 local = passenger instanceof Player ? new Vec3(0.0, 0.12, -0.62) : new Vec3(0.0, 0.42, 0.22);
+		Vec3 local = passenger instanceof Player ? new Vec3(0.0, 0.12, -1.05) : new Vec3(0.0, 0.42, 0.12);
 		Vec3 rotated = local.yRot((float) Math.toRadians(-this.getYRot()));
 		return this.position().add(rotated).add(passenger.getVehicleAttachmentPoint(this));
 	}
@@ -184,7 +184,7 @@ public class ShoppingCartEntity extends Entity {
 			if (Math.abs(rel) > 90.0F) { rel = Mth.wrapDegrees(rel + 180.0F); sign = -1.0F; } // 後退
 			rel = Mth.clamp(rel, -70.0F, 70.0F);
 			this.swivel += Mth.wrapDegrees(rel - this.swivel) * 0.35F;
-			this.wheelRoll += sign * (float) Math.toDegrees(dist / 0.13); // 車輪の半径 約0.13 ブロック
+			this.wheelRoll += sign * (float) Math.toDegrees(dist / 0.09); // 車輪の半径 約0.09 ブロック
 		} else {
 			this.swivel += Mth.wrapDegrees(0.0F - this.swivel) * 0.05F; // 止まっているときはゆっくり戻る
 		}

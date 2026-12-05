@@ -32,7 +32,8 @@ def build():
         if 2 <= y <= 5: return glass
         if y in (6, 7): return red
         if y == 8: return white
-        if 9 <= y <= 12: return glass
+        if y in (9, 12): return sp('white_concrete') if y == 9 else sp('light_gray_concrete')
+        if y in (10, 11): return glass
         if y == 13: return red
         if y == 14: return white
         return AIR
@@ -50,14 +51,18 @@ def build():
                 m.put(x, y, z, b)
     # 入口（南壁の中央）
     m.clear(DOOR0, 1, 69, DOOR1, 5, 69)
-    m.fill(DOOR0 - 1, 1, 69, DOOR0 - 1, 14, 69, qp)
-    m.fill(DOOR1 + 1, 1, 69, DOOR1 + 1, 14, 69, qp)
+    m.fill(DOOR0 - 1, 1, 69, DOOR0 - 1, 7, 69, qp)
+    m.fill(DOOR1 + 1, 1, 69, DOOR1 + 1, 7, 69, qp)
     m.fill(DOOR0, 6, 69, DOOR1, 7, 69, red)
-    m.fill(DOOR0, 8, 69, DOOR1, 13, 69, glass)
-    # 看板 MALL
-    m.fill(34, 7, 70, 61, 13, 70, red)
-    m.fill(34, 7, 70, 61, 7, 70, yel); m.fill(34, 13, 70, 61, 13, 70, yel)
-    m.text('MALL', 36, 8, 70, yel)
+    m.fill(DOOR0, 8, 69, DOOR1, 13, 69, white)
+    # 南面: 前面だけ高い看板壁にして、白い壁に大きな店名（メイワクモール）。両端は横長の窓の帯のまま
+    m.fill(2, 14, 69, 93, 16, 69, white)
+    m.fill(2, 17, 69, 93, 17, 69, red)
+    m.fill(DOOR0 - 1, 8, 69, DOOR1 + 1, 16, 69, white)
+    m.fill(14, 7, 69, 81, 7, 69, red)
+    m.fill(14, 8, 69, 81, 16, 69, white)
+    sw_, sh_ = Map.jsize('メイワクモール', 9)
+    m.jtext('メイワクモール', 47 - sw_ // 2 + 1, 8, 69, red, px=9)
     # 庇（入口の上）
     m.fill(DOOR0 - 2, 6, 70, DOOR1 + 2, 6, 71, sp('smooth_quartz_slab', type='top'))
     for x in (DOOR0 - 2, DOOR1 + 2):
@@ -201,11 +206,11 @@ def build():
         m.cart(x, 1, 63)
     for x in (82, 85, 88):
         m.cart(x, 1, 63)
-    # 案内カウンター
-    m.fill(44, 1, 62, 51, 1, 62, sp('smooth_quartz'))
-    m.fill(44, 2, 62, 51, 2, 62, sp('quartz_slab', type='bottom'))
-    m.put(46, 1, 63, P('office_chair', facing='north')); m.put(49, 1, 63, P('office_chair', facing='north'))
-    m.fill(44, 5, 62, 51, 5, 62, sp('blue_concrete'))
+    # 案内カウンター（入口の正面をあけるため左に寄せる）
+    m.fill(24, 1, 62, 31, 1, 62, sp('smooth_quartz'))
+    m.fill(24, 2, 62, 31, 2, 62, sp('quartz_slab', type='bottom'))
+    m.put(26, 1, 63, P('office_chair', facing='north')); m.put(29, 1, 63, P('office_chair', facing='north'))
+    m.fill(24, 5, 62, 31, 5, 62, sp('blue_concrete'))
     # プランター
     for (x, z) in [(20, 66), (28, 66), (68, 66), (76, 66), (20, 54), (76, 54)]:
         m.fill(x, 1, z, x + 1, 1, z + 1, sp('stone_bricks'))

@@ -13,16 +13,16 @@ def in_ranges(x, rs, pad=0):
 
 SHOPS = {
     # 名前: (壁色, 屋根色, 日よけ色, 内装, 看板文字候補, 看板色)
-    'ramen': ('red', 'white', 'red', 'stools', ['RAMEN', 'RAMEN'], 'yellow'),
-    'cafe': ('brown', 'white', 'orange', 'tables', ['CAFE'], 'white'),
-    'mart': ('white', 'blue', 'lime', 'shelves', ['MART'], 'lime'),
-    'drug': ('white', 'green', 'green', 'shelves', ['DRUG'], 'white'),
-    'bakery': ('orange', 'yellow', 'yellow', 'shelves', ['PAN'], 'white'),
-    'bar': ('black', 'gray', 'red', 'stools', ['BAR'], 'yellow'),
-    'book': ('light_gray', 'brown', 'blue', 'shelves', ['BOOK'], 'white'),
-    'game': ('purple', 'magenta', 'magenta', 'shelves', ['GAME'], 'yellow'),
-    'hair': ('white', 'red', 'cyan', 'tables', ['HAIR'], 'red'),
-    'sushi': ('light_blue', 'white', 'blue', 'stools', ['SUSHI'], 'white'),
+    'ramen': ('red', 'white', 'red', 'stools', ['ラーメン', '麺'], 'yellow'),
+    'cafe': ('brown', 'white', 'orange', 'tables', ['カフェ', '茶'], 'white'),
+    'mart': ('white', 'blue', 'lime', 'shelves', ['マート'], 'lime'),
+    'drug': ('white', 'green', 'green', 'shelves', ['ドラッグ', '薬'], 'white'),
+    'bakery': ('orange', 'yellow', 'yellow', 'shelves', ['パン'], 'white'),
+    'bar': ('black', 'gray', 'red', 'stools', ['バー'], 'yellow'),
+    'book': ('light_gray', 'brown', 'blue', 'shelves', ['ブック', '本'], 'white'),
+    'game': ('purple', 'magenta', 'magenta', 'shelves', ['ゲーム'], 'yellow'),
+    'hair': ('white', 'red', 'cyan', 'tables', ['ヘア'], 'red'),
+    'sushi': ('light_blue', 'white', 'blue', 'stools', ['スシ', '寿司'], 'white'),
 }
 def make_shops(gaps, w, types):
     """広場（gaps）を除いた区間を 20〜30 幅の店に割る。"""
@@ -130,16 +130,16 @@ def build(name='road', gaps_n=None, gaps_s=None):
             m.put(x, 4, az, awnb if (x - x0) % 2 == 0 else sp('white_wool'))
         # 看板（屋根の上、道路向き）
         sw = x1 - x0 + 1
-        txt = [t for t in texts if Map.text_width(t) + 2 <= sw]
-        m.fill(x0, 6, front, x1, 10, front, sp(wall + '_concrete') if wall != 'white' else sp('gray_concrete'))
-        m.fill(x0, 6, front, x1, 6, front, sp(scol + '_concrete')); m.fill(x0, 10, front, x1, 10, front, sp(scol + '_concrete'))
+        txt = [t for t in texts if Map.jsize(t, 6)[0] + 2 <= sw]
+        m.fill(x0, 6, front, x1, 12, front, sp(wall + '_concrete') if wall != 'white' else sp('gray_concrete'))
+        m.fill(x0, 6, front, x1, 6, front, sp(scol + '_concrete')); m.fill(x0, 12, front, x1, 12, front, sp(scol + '_concrete'))
         if txt:
             t = txt[0]
-            tw = Map.text_width(t)
+            tw = Map.jsize(t, 6)[0]
             if side == 'N':
-                m.text(t, x0 + (sw - tw) // 2, 6, front + 1, sp(scol + '_concrete'), view='S')
+                m.jtext(t, x0 + (sw - tw) // 2, 7, front + 1, sp(scol + '_concrete'), view='S', px=6)
             else:
-                m.text(t, x1 - (sw - tw) // 2, 6, front - 1, sp(scol + '_concrete'), view='N')
+                m.jtext(t, x1 - (sw - tw) // 2, 7, front - 1, sp(scol + '_concrete'), view='N', px=6)
         # 内装
         mid = zb(2); nb = zb(1); fr = zb(3)
         if interior == 'stools':
@@ -159,6 +159,18 @@ def build(name='road', gaps_n=None, gaps_s=None):
             for tx in range(x0 + 3, x1 - 2, 6):
                 m.put(tx, 1, mid, sp('spruce_slab', type='top'))
                 m.put(tx - 1, 1, mid, P('chair', facing='east')); m.put(tx + 1, 1, mid, P('chair', facing='west'))
+        # 外装の細かい飾り: 角の柱・屋上の室外機・入口脇の植木鉢と看板灯
+        for x in (x0, x1):
+            for y in range(1, 6):
+                m.put(x, y, front, sp('stone_bricks') if y % 2 else wallb)
+        cxx = (x0 + x1) // 2
+        if x1 - x0 > 8:
+            for (ax_) in (x0 + 2, x1 - 4):
+                for dx in (0, 1):
+                    m.put(ax_ + dx, 6, mid, sp('iron_block')); m.put(ax_ + dx, 7, mid, sp('iron_trapdoor', facing='north', half='bottom', open=False))
+        for px in (cxx - 3, cxx + 4):
+            if x0 + 1 < px < x1 - 1 and m.get(px, 1, front + step) == AIR:
+                m.put(px, 1, front + step, sp('potted_fern') if px < cxx else sp('potted_azalea_bush'))
         m.put(x0 + 2, 4, mid, sp('sea_lantern'))
         m.put(x1 - 2, 4, mid, sp('sea_lantern'))
         m.npc('CLERK', (x0 + x1) // 2 + 2, 1, nb, 2)

@@ -16,7 +16,7 @@ OUT_RES = os.path.join(ROOT, 'src', 'maps', 'main', 'resources', 'data', 'meiwak
 OUT_MAN = os.path.join(HERE, 'out')
 OUT_PREV = os.path.join(ROOT, 'agent', 'tasks', 'maps')
 
-import m_mall, m_furniture, m_road, m_office, m_staffroom, m_venues, m_home, polish, preview
+import eye, m_mall, m_furniture, m_road, m_office, m_staffroom, m_venues, m_home, polish, preview
 from PIL import Image, ImageDraw, ImageFont
 
 class _V:
@@ -32,7 +32,7 @@ MODS = [('mall', m_mall), ('furniture', m_furniture), ('road', m_road), ('office
 TOWN = [('road', 0, 0, 0), ('road2', 0, 160, 0), ('road3', 0, 320, 0),
         ('mall', 0, 0, -72), ('office', 0, 100, -40), ('library', 0, 160, -36), ('cinema', 0, 212, -32), ('station', 0, 256, -24), ('arcade', 0, 340, -28),
         ('furniture', 2, 0, 40), ('staffroom', 2, 80, 40), ('school', 2, 128, 40), ('family_restaurant', 2, 172, 40),
-        ('convenience', 2, 216, 40), ('park', 2, 240, 40),
+        ('convenience', 2, 212, 40), ('park', 2, 240, 40),
         ('home', 2, 316, 40), ('house1', 2, 340, 40), ('house2', 2, 364, 40), ('house3', 2, 388, 40)]
 # 道路の広場（街座標のx範囲）。建物の入口（anchor）の左右に幅12
 GAPS_N = [(42, 53), (122, 133), (179, 190), (227, 238), (291, 302), (353, 364)]
@@ -92,6 +92,9 @@ def main():
         runs = m.write(os.path.join(OUT_RES, nm + '.mwmap'))
         man = m.manifest(); man['runs'] = runs
         manifest[nm] = man; maps[nm] = m
+    # ---- 入口から見た目線の高さの透視図 ----
+    for nm_, ax_, z1_ in (('mall', 47, 69), ('furniture', 35, 53), ('convenience', 14, 19)):
+        eye.entrance_views(maps[nm_], ax_, z1_, nm_ + ' (eye level)', os.path.join(OUT_PREV, 'preview_%s_eye.png' % nm_), size=(960, 540))
     # ---- 街 ----
     lines = ['# town: 道路を背骨に両側へ建物を並べる。item <map> <回転> <offX> <offZ>',
              '# 街座標のセル = rotCell(回転, ローカルセル) + (offX, offZ)。回転は90度時計回りの回数。',

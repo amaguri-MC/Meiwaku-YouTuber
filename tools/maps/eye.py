@@ -116,7 +116,7 @@ def entrance_views(m, ax, z1, title, path, doorh=4, size=(960, 540)):
     eye = 1 + 1.62
     inside = render(m, (ax + 0.5, eye, z1 + 0.5), (ax + 0.5, eye - 0.2, z1 - 20), fov=84, w=size[0], h=size[1])
     cx = (m.W - 1) / 2
-    outside = render(m, (ax + 14.5, eye + 1.5, m.D + 26.0), (cx, 5, z1 - 6), fov=64, w=size[0], h=size[1])
+    outside = render(m, (cx + 0.12 * m.W, eye + 2.0, m.D + max(24.0, 0.8 * m.W)), (cx, min(6.0, m.H * 0.3), z1 - 8), fov=62, w=size[0], h=size[1], maxd=260.0)
     font = ImageFont.load_default()
     sheet = Image.new('RGB', (size[0] + 20, size[1] * 2 + 70), (24, 24, 30))
     d = ImageDraw.Draw(sheet)
