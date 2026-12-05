@@ -27,6 +27,7 @@ public final class NpcBans {
 	}
 
 	public static void ban(ServerLevel level, UUID player, String areaKey) {
+		if (isBanned(level, player, areaKey)) return; // 出禁中に再確保されても延長しない（無限ループ防止）
 		BANS.put(player + "@" + areaKey, level.getGameTime() + BAN_TICKS);
 	}
 

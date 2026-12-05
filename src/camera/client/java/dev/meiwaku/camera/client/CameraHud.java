@@ -35,11 +35,11 @@ public final class CameraHud implements HudElement {
 		if (mc.gui.hud.isHidden()) return;                        // F1
 		if (mc.getDebugOverlay().showDebugScreen()) return;       // F3
 		if (mc.gui.screen() != null) return;                      // 画面を開いている間は出さない
-		if (!CameraClient.holdsCamera(mc.player)) return;
-
 		Font font = mc.font;
 		int w = g.guiWidth(), h = g.guiHeight();
 		boolean rec = RecState.recording();
+		if (rec) recBadge(g, font, w);                            // 録画中は何を持っていても右上に常に出す
+		if (!CameraClient.holdsCamera(mc.player)) return;
 		boolean selfie = mc.options.getCameraType() == CameraType.THIRD_PERSON_FRONT && !DroneClient.controlling();
 		long t = RecState.clientTicks();
 
@@ -55,7 +55,7 @@ public final class CameraHud implements HudElement {
 				thickText(g, font, "REC", x + 20, top, 2.0F, WHITE, RED);
 			}
 			thickText(g, font, TimeFmt.mmss(RecState.elapsed()), x, top + 26, 1.5F, WHITE, BLUE);
-			sdBar(g, font, w, top, t);
+			sdBar(g, font, w, top + 22, t);
 		}
 
 		if (DroneClient.controlling()) droneHud(g, font, w, h, t);
@@ -73,6 +73,19 @@ public final class CameraHud implements HudElement {
 			int tw = (int) (font.width(s) * 1.0F);
 			thickText(g, font, s, cx - tw / 2, y, 1.0F, WHITE, BLUE);
 		}
+	}
+
+	/** 右上: ●REC 0:12 / 0:30（赤丸は点滅）。 */
+	private static void recBadge(GuiGraphicsExtractor g, Font font, int w) {
+		String text = "REC " + TimeFmt.mmss(RecState.elapsed()) + " / " + TimeFmt.mmss(RecState.total());
+		int tw = font.width(text);
+		int x = w - 14 - tw;
+		int y = 16;
+		if ((RecState.clientTicks() / 10) % 2 == 0) {
+			disc(g, x - 11, y + 4, 6, INK);
+			disc(g, x - 11, y + 4, 4, RED);
+		}
+		thickText(g, font, text, x, y, 1.0F, WHITE, RED);
 	}
 
 	/** 下中央: ドローンの電池・高度・距離。 */

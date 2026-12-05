@@ -43,6 +43,7 @@ public class PlaybackTimelineTest {
 		selfie();
 		lanes();
 		hideOwner();
+		playersEveryTick();
 		System.out.println(failed == 0 ? "ALL OK" : failed + " FAILED");
 		if (failed != 0) System.exit(1);
 	}
@@ -224,6 +225,35 @@ public class PlaybackTimelineTest {
 		check(PlaybackTimeline.formatTime(0).equals("0:00"), "time 0:00");
 		check(PlaybackTimeline.formatTime(20 * 75 + 5).equals("1:15"), "time 1:15");
 		check(PlaybackTimeline.formatTime(-4).equals("0:00"), "time negative");
+	}
+
+	/** 偶数 tick = 全実体、奇数 tick = プレイヤーだけ。奇数フレームに載っていない実体を消えたと扱わない。 */
+	static void playersEveryTick() {
+		Recording r = clip(20);
+		Recording.EntitySnap npc = new Recording.EntitySnap(9, "meiwaku:npc", "n", "", 50, 0, 0, 0f, 0f, 0f, 0f, 0, "", -1);
+		Recording.EntitySnap npc4 = new Recording.EntitySnap(9, "meiwaku:npc", "n", "", 54, 0, 0, 0f, 0f, 0f, 0f, 0, "", -1);
+		r.frames.add(new Recording.EntityFrame(0, List.of(snap(1, 0, 0, 0, 0f), npc)));
+		r.frames.add(new Recording.EntityFrame(1, List.of(snap(1, 1, 0, 0, 0f))));
+		r.frames.add(new Recording.EntityFrame(2, List.of(snap(1, 2, 0, 0, 0f), npc)));
+		r.frames.add(new Recording.EntityFrame(3, List.of(snap(1, 3, 0, 0, 0f))));
+		r.frames.add(new Recording.EntityFrame(4, List.of(snap(1, 4, 0, 0, 0f), npc4)));
+		List<PlaybackTimeline.GhostPose> g = PlaybackTimeline.ghostsAt(r, 1);
+		check(g.size() == 2, "npc stays at odd tick");
+		near(find(g, 1).x(), 1, 1e-9, "player uses odd frame");
+		near(find(g, 9).x(), 50, 1e-9, "npc holds between equal even frames");
+		g = PlaybackTimeline.ghostsAt(r, 2.5);
+		near(find(g, 1).x(), 2.5, 1e-9, "player interpolates odd/even");
+		near(find(g, 9).x(), 51, 1e-9, "npc interpolates 2->4");
+		g = PlaybackTimeline.ghostsAt(r, 3);
+		check(find(g, 9) != null, "npc present at odd tick 3");
+		near(find(g, 1).x(), 3, 1e-9, "player at 3");
+		// 全実体フレームから消えた実体は、その偶数 tick で消える
+		Recording q = clip(20);
+		q.frames.add(new Recording.EntityFrame(0, List.of(snap(1, 0, 0, 0, 0f), npc)));
+		q.frames.add(new Recording.EntityFrame(1, List.of(snap(1, 1, 0, 0, 0f))));
+		q.frames.add(new Recording.EntityFrame(2, List.of(snap(1, 2, 0, 0, 0f))));
+		check(find(PlaybackTimeline.ghostsAt(q, 1), 9) != null, "npc still there at odd tick before its last full frame ends");
+		check(find(PlaybackTimeline.ghostsAt(q, 2), 9) == null, "npc gone at next full frame");
 	}
 
 	static void hideOwner() {

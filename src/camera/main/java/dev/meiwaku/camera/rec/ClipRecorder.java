@@ -11,6 +11,7 @@ import dev.meiwaku.core.npc.MeiwakuNpc;
 import dev.meiwaku.core.prank.PrankEvent;
 import dev.meiwaku.core.prank.PrankEvents;
 import dev.meiwaku.core.prank.PrankType;
+import dev.meiwaku.core.replay.GhostAppearance;
 import dev.meiwaku.core.replay.Recording;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -52,8 +53,6 @@ final class ClipRecorder {
 	static final int MAX_SOUNDS = 20000;
 	static final int MAX_VOICE = 40000;
 	static final int MAX_SNAPS_PER_FRAME = 160;
-	/** カメラを手から離して止まるまで（10秒）。 */
-	static final int DROP_LIMIT_TICKS = 200;
 	/** 自撮りトークを記録する間隔（3秒）。 */
 	static final int SELFIE_TALK_INTERVAL = 60;
 	/** チャットを打ったとき「喋っていた」とみなす長さ。 */
@@ -82,7 +81,6 @@ final class ClipRecorder {
 	float camYaw, camPitch;
 	boolean camSelfie;
 
-	private int notHeldTicks;
 	private int lastSelfieTalk = -SELFIE_TALK_INTERVAL;
 	private int chatTalkUntil;
 	private int voiceTick = -1;
@@ -163,6 +161,14 @@ final class ClipRecorder {
 		return hit.getLocation().distanceToSqr(camPos) >= target.distanceToSqr(camPos) - 0.75;
 	}
 
+	/** 持ち物（手・オフハンド・装備欄を含む全スロット）にカメラがあるか。 */
+	private boolean hasCameraInInventory() {
+		for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+			if (player.getInventory().getItem(i).getItem() == CameraItems.CAMERA) return true;
+		}
+		return false;
+	}
+
 	boolean holdsCamera() {
 		return player.getMainHandItem().getItem() == CameraItems.CAMERA || player.getOffhandItem().getItem() == CameraItems.CAMERA;
 	}
@@ -173,12 +179,12 @@ final class ClipRecorder {
 		if (player.isRemoved() || player.hasDisconnected()) return CameraService.StopReason.LOGOUT;
 		if (!player.isAlive()) return CameraService.StopReason.DEATH;
 		if (player.level() != level) return CameraService.StopReason.DIMENSION;
-		if (holdsCamera()) notHeldTicks = 0;
-		else if (++notHeldTicks >= DROP_LIMIT_TICKS) return CameraService.StopReason.DROPPED;
+		// 手から離しても録画は続ける。持ち物からカメラが無くなったとき（捨てた・チェストに入れた）だけ止める
+		if (!hasCameraInInventory()) return CameraService.StopReason.DROPPED;
 		if (remaining() <= 0) return CameraService.StopReason.FULL;
 
 		boolean selfie = recordCamera(DroneService.droneOf(player));
-		if (tick % 2 == 0) recordEntities();
+		recordEntities(tick % 2 == 0);
 
 		boolean talking = voiceTick == tick || tick < chatTalkUntil;
 		if (talking) {
@@ -206,7 +212,7 @@ final class ClipRecorder {
 		camPitch = stand.getXRot();
 		camSelfie = false;
 		rec.camera.add(new Recording.CameraFrame(tick, camPos.x, camPos.y, camPos.z, camYaw, camPitch, false, SelfieMath.FOV));
-		if (tick % 2 == 0) recordEntities();
+		recordEntities(tick % 2 == 0);
 		if (voiceTick == tick || tick < chatTalkUntil) rec.talkTicks++;
 		tick++;
 		return null;
@@ -264,9 +270,11 @@ final class ClipRecorder {
 		return keys.computeIfAbsent(e.getUUID(), u -> nextKey++);
 	}
 
-	private void recordEntities() {
+	/** all=false のときはプレイヤーだけ記録（プレイヤーは毎 tick、それ以外は 2 tick ごと）。 */
+	private void recordEntities(boolean all) {
 		AABB box = new AABB(camPos, camPos).inflate(ENTITY_RANGE);
 		List<Entity> found = new ArrayList<>(level.getEntities((Entity) null, box, ClipRecorder::wanted));
+		if (!all) found.removeIf(e -> !(e instanceof Player));
 		found.removeIf(e -> e.position().distanceToSqr(camPos) > ENTITY_RANGE * ENTITY_RANGE && e != player);
 		found.sort((a, b) -> {
 			if (a == player) return b == player ? 0 : -1;
@@ -278,7 +286,7 @@ final class ClipRecorder {
 		for (Entity e : found) present.add(e.getUUID());
 		List<Recording.EntitySnap> snaps = new ArrayList<>(found.size());
 		for (Entity e : found) snaps.add(snap(e, present));
-		rec.frames.add(new Recording.EntityFrame(tick, snaps));
+		if (!snaps.isEmpty()) rec.frames.add(new Recording.EntityFrame(tick, snaps));
 	}
 
 	private Recording.EntitySnap snap(Entity e, Set<UUID> present) {
@@ -311,6 +319,8 @@ final class ClipRecorder {
 		if (e.hasPose(Pose.SITTING)) flags |= Recording.FLAG_SITTING;
 		if (e.hasPose(Pose.SWIMMING) && !e.isInWater()) flags |= Recording.FLAG_CRAWL;
 		Entity vehicle = e.getVehicle();
+		String described = GhostAppearance.describe(typeId(e), e); // NPC の役・スキン、車の色など
+		if (described != null) extra = described;
 		int vehicleKey = vehicle != null && present.contains(vehicle.getUUID()) ? keyOf(vehicle) : -1;
 		return new Recording.EntitySnap(keyOf(e), typeId(e), name, extra, e.getX(), e.getY(), e.getZ(),
 			e.getYRot(), e.getXRot(), e.getYHeadRot(), bodyYaw, flags, mainHand, vehicleKey);

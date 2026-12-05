@@ -208,7 +208,7 @@ public final class CameraService {
 		String time = TimeFmt.mmss(rec.durationTicks);
 		String text = switch (reason) {
 			case FULL -> "SDカードがいっぱい！録画を止めた";
-			case DROPPED -> "カメラを手放したので録画を止めた";
+			case DROPPED -> "カメラが持ち物から無くなったので録画を止めた";
 			case DIMENSION -> "ディメンション移動で録画を止めた";
 			default -> "録画を保存した";
 		};

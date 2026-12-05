@@ -26,6 +26,9 @@ public final class RecState {
 	public static long clientTicks() { return clientTicks; }
 	public static int capacity() { return capacity; }
 
+	/** このクリップで撮れる最大の長さ（tick）= 経過 + 残り。 */
+	public static int total() { return baseElapsed + baseRemaining; }
+
 	public static int elapsed() { return baseElapsed + (int) (clientTicks - receivedAt); }
 
 	public static int remaining() { return Math.max(0, baseRemaining - (int) (clientTicks - receivedAt)); }

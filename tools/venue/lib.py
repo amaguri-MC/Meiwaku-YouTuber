@@ -94,7 +94,11 @@ def draw_swatch(im, ox, oy, base, pat):
                 f = 1.12 if y == 0 else (0.82 if y == 3 else 1.0)
             elif pat == 'bright':
                 f = 1.15 if (x, y) == (0, 0) else (0.88 if y == 3 else 1.0)
-            im.putpixel((ox + x, oy + y), shade(c, f) + (255,))
+            a = 255
+            if pat == 'glass':
+                a = 175 if (x + y) in (1, 2) and x < 3 else 110      # 半透明（斜めのハイライトだけ濃い）
+                f = 1.1 if a > 110 else 1.0
+            im.putpixel((ox + x, oy + y), shade(c, f) + (a,))
 
 
 class TexGroup:

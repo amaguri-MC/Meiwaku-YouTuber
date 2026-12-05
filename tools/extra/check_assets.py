@@ -60,7 +60,9 @@ def check_model(ref, ctx):
     n = len(m.get('elements', []))
     if 'elements' in m:
         # 全面の uv がテクスチャの範囲内か
-        ts = m.get('texture_size', [16, 16])[0]
+        ts = 16
+        if 'texture_size' in m:
+            ng(f'{ctx}: model {ref} に texture_size がある（26.2 の CuboidModel は無視する→UV がずれて未テクスチャ表示になる）')
         badf = 0
         for e in m['elements']:
             for f in e['faces'].values():

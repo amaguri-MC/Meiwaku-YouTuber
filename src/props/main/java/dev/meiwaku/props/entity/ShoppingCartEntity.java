@@ -88,12 +88,33 @@ public class ShoppingCartEntity extends Entity {
 	@Override
 	public ItemStack getPickResult() { return new ItemStack(ModItems.SHOPPING_CART); }
 
-	/** 運転手は後ろ（ハンドル側）、mob はカゴの中。足元がちょうどその位置に来るよう乗り手の取り付け点を足しておく。 */
+	/**
+	 * 運転手は持ち手の後ろに立つ（足が地面の高さ、中心から後ろへ 0.95）。mob はかごの中（底の上面 約0.42）。
+	 * 乗り手の足元 = getPassengerRidingPosition − 乗り手.getVehicleAttachmentPoint（Entity#positionRider）なので、
+	 * 取り付け点を足しておき、足元がちょうど local の位置になるようにする。local はカートの向き(yRot)と一緒に回る。
+	 */
 	@Override
 	public Vec3 getPassengerRidingPosition(Entity passenger) {
-		Vec3 local = passenger instanceof Player ? new Vec3(0.0, 0.12, -1.05) : new Vec3(0.0, 0.42, 0.12);
+		Vec3 local = passenger instanceof Player ? new Vec3(0.0, 0.0, -0.95) : new Vec3(0.0, 0.42, 0.15);
 		Vec3 rotated = local.yRot((float) Math.toRadians(-this.getYRot()));
 		return this.position().add(rotated).add(passenger.getVehicleAttachmentPoint(this));
+	}
+
+	// ---------------------------------------------------------------- 当たり判定（長さ 1.6 × 幅 0.9 を向きに合わせた外接 AABB）
+	private static final double BOX_LEN = 1.6, BOX_WID = 0.9, BOX_H = 1.0;
+
+	@Override
+	protected AABB makeBoundingBox(Vec3 pos) {
+		double r = Math.toRadians(this.getYRot());
+		double s = Math.abs(Math.sin(r)), c = Math.abs(Math.cos(r));
+		double hx = (s * BOX_LEN + c * BOX_WID) * 0.5, hz = (c * BOX_LEN + s * BOX_WID) * 0.5;
+		return new AABB(pos.x - hx, pos.y, pos.z - hz, pos.x + hx, pos.y + BOX_H, pos.z + hz);
+	}
+
+	/** 向きが変わったら箱を作り直す。壁にめり込む形になるときは変えない（挟まって動けなくなるのを防ぐ）。 */
+	private void refreshBox() {
+		AABB nb = this.makeBoundingBox(this.position());
+		if (!nb.equals(this.getBoundingBox()) && this.level().noCollision(this, nb)) this.setBoundingBox(nb);
 	}
 
 	// ---------------------------------------------------------------- 操作
@@ -196,6 +217,7 @@ public class ShoppingCartEntity extends Entity {
 	@Override
 	public void tick() {
 		super.tick();
+		this.refreshBox();
 		if (this.level().isClientSide()) {
 			this.tickWheels();
 			return;
@@ -274,7 +296,7 @@ public class ShoppingCartEntity extends Entity {
 	/** 進行方向に商品棚があるか（衝突前に見ておく）。 */
 	private boolean shelfAhead(ServerLevel sl, Vec3 dir) {
 		Vec3 side = new Vec3(-dir.z, 0.0, dir.x);
-		double reach = 0.75 + Math.sqrt(this.getDeltaMovement().x * this.getDeltaMovement().x + this.getDeltaMovement().z * this.getDeltaMovement().z);
+		double reach = 0.9 + Math.sqrt(this.getDeltaMovement().x * this.getDeltaMovement().x + this.getDeltaMovement().z * this.getDeltaMovement().z);
 		for (double s : new double[] {0.0, 0.4, -0.4}) {
 			for (double h : new double[] {0.3, 0.9}) {
 				BlockPos bp = BlockPos.containing(this.getX() + dir.x * reach + side.x * s, this.getY() + h, this.getZ() + dir.z * reach + side.z * s);

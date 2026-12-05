@@ -124,7 +124,7 @@ def call_button():
 
 def noise_meter():
     t = TexGroup('noise_meter')
-    angs = [-48, -24, 0, 24, 48]
+    angs = [-45, -22.5, 0, 22.5, 45]
     lamp = [GREEN, LIME, YELLOW, ORANGE, RED]
     for lv in range(5):
         b = [(1, 2, 13, 15, 14, 16, BROWN), (2, 3, 12.5, 14, 13, 13, CREAM),
@@ -321,6 +321,24 @@ def train():
         for zc in (-6, 8, 22): out.append((7.2, 20, zc - 0.3, 8.8, 25, zc + 0.3, R)); out.append((6, 25, zc - 1.2, 10, 26, zc + 1.2, SEAT))
         return out
 
+    def fx(x):
+        """側面の出っ張り（x=32.3 / -16.3）をモデルの有効範囲 -16〜32 に収める（範囲外だとモデルが読めず紫黒になる）。"""
+        if x > 30: return 30 + (x - 30) * (2.0 / 2.3)
+        if x < -14: return -14 + (x + 14) * (2.0 / 2.3)
+        return x
+
+    def fz_front(z):
+        return -14 + (z + 14) * (2.0 / 2.6) if z < -14 else z
+
+    def fit(boxes, front=False):
+        out = []
+        for b in boxes:
+            b = list(b)
+            b[0], b[3] = fx(b[0]), fx(b[3])
+            if front: b[2], b[5] = fz_front(b[2]), fz_front(b[5])
+            out.append(tuple(b))
+        return out
+
     def roof():
         return [(X0, 29, Z0, X1, 31, Z1, W), (-12, 31, Z0, 28, 32, Z1, R), (-14, 28.4, Z0, 30, 29, Z1, LAMP), (X0, 29, Z0, X0 + 1, 31, Z1, STR), (X1 - 1, 29, Z0, X1, 31, Z1, STR)]
 
@@ -328,7 +346,7 @@ def train():
         return interior() + roof() + wall(1, state) + wall(-1, state)
 
     for st in ('closed', 'half', 'open'):
-        wjson(os.path.join(ASSETS, 'models', 'item', f'train_body_{st}.json'), model_json(t, body(st), 'meiwaku:item/train', None))
+        wjson(os.path.join(ASSETS, 'models', 'item', f'train_body_{st}.json'), model_json(t, fit(body(st)), 'meiwaku:item/train', None))
         item_def(f'train_body_{st}', f'meiwaku:item/train_body_{st}')
     # 先頭車（前面 z=-16 側が運転台）
     cab = interior() + roof()
@@ -340,15 +358,17 @@ def train():
             (-11, 11, -16.4, 27, 25, -14.0, G), (-1, 11, -16.6, 17, 25, -16.4, D),
             (-14, -6, -16.6, -8, -2, -16.4, YELLOW), (24, -6, -16.6, 30, -2, -16.4, YELLOW), (-8, 26, -16.4, 24, 29, -14, D), (-2, 26.4, -16.6, 18, 28.6, -16.4, ORANGE),
             (-16, Y0, -16.5, 32, -13, -14, D)]
-    wjson(os.path.join(ASSETS, 'models', 'item', 'train_cab.json'), model_json(t, cab, 'meiwaku:item/train', None))
+    wjson(os.path.join(ASSETS, 'models', 'item', 'train_cab.json'), model_json(t, fit(cab, True), 'meiwaku:item/train', None))
     item_def('train_cab', 'meiwaku:item/train_cab')
     t.save('item')
 
 
 def main():
     for fn in (auto_door, hot_snack_case, drink_bar, call_button, noise_meter, vault_box, gym_mat, marker, ticket_gate,
-               fountain_core, ufo_catcher, punching_machine, medal_pusher, movie_seat, movie_screen, train):
+               fountain_core, movie_seat, movie_screen, train):
         fn()
+    import gen_arcade
+    gen_arcade.main()    # ufo_catcher / punching_machine / medal_pusher（作り直し版）
     print('models done')
 
 

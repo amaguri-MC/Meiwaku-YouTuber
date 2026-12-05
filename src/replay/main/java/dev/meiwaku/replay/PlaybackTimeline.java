@@ -144,42 +144,64 @@ public final class PlaybackTimeline {
 	}
 
 	/**
-	 * t 時点の全実体。直前のフレーム a に居る実体は、次のフレーム b にも居れば補間し、居なければ a の姿のまま
-	 * （b の時刻で消える）。b にだけ居る実体は b の時刻から現れる。
+	 * t 時点の全実体。フレームは 2 種類ある: 偶数 tick = 全実体、奇数 tick = プレイヤーだけ（間引き記録）。
+	 * 出現・消滅は全実体フレーム（偶数 tick）だけで決める（直前の全実体フレーム A に居る実体が「居る」。次の全実体フレームで居なければ
+	 * その時刻で消える）。位置は実体ごとに、その実体が載っている直前のフレームと直後のフレームの間で補間する
+	 * （直後に載っていなければ直前の姿のまま）。
 	 */
 	public static List<GhostPose> ghostsAt(Recording r, double t) {
 		List<Recording.EntityFrame> fr = r.frames;
 		int n = fr.size();
 		if (n == 0) return List.of();
 		int i = floorIndex(fr, Recording.EntityFrame::tick, t);
-		if (i < 0) return List.of(); // 最初のフレームより前は誰も居ない
-		Recording.EntityFrame a = fr.get(i);
-		Recording.EntityFrame b = i + 1 < n ? fr.get(i + 1) : null;
-		Map<Integer, Recording.EntitySnap> bm = null;
-		double f = 0;
-		if (b != null && b.tick() > a.tick()) {
-			bm = new HashMap<>();
-			for (Recording.EntitySnap s : b.snaps()) bm.put(s.key(), s);
-			f = Math.max(0, Math.min(1.0, (t - a.tick()) / (b.tick() - a.tick())));
+		int ai = i;
+		while (ai >= 0 && (fr.get(ai).tick() & 1) != 0) ai--;
+		if (ai < 0) return List.of(); // 最初の全実体フレームより前は誰も居ない
+		Recording.EntityFrame a = fr.get(ai);
+		int nextFullTick = Integer.MAX_VALUE;
+		for (int k = Math.max(i, ai) + 1; k < n; k++) {
+			if ((fr.get(k).tick() & 1) == 0) { nextFullTick = fr.get(k).tick(); break; }
 		}
 		List<GhostPose> out = new ArrayList<>(a.snaps().size());
-		for (Recording.EntitySnap s : a.snaps()) {
-			Recording.EntitySnap nb = bm == null ? null : bm.get(s.key());
-			if (nb == null || f <= 0) {
-				out.add(new GhostPose(s.key(), s, s.x(), s.y(), s.z(), s.yaw(), s.pitch(), s.headYaw(), s.bodyYaw()));
+		for (Recording.EntitySnap sa : a.snaps()) {
+			int key = sa.key();
+			// 直前（t 以下）で最後にこの実体が載っているフレーム
+			Recording.EntitySnap s = sa;
+			int pj = ai;
+			for (int j = i; j > ai; j--) {
+				Recording.EntitySnap f = findKey(fr.get(j), key);
+				if (f != null) { s = f; pj = j; break; }
+			}
+			// 直後（t より後）で最初にこの実体が載っているフレーム（次の全実体フレームまで）
+			Recording.EntitySnap nb = null;
+			int nt = 0;
+			for (int k = Math.max(i, pj) + 1; k < n && fr.get(k).tick() <= nextFullTick; k++) {
+				if (fr.get(k).tick() <= t) continue;
+				Recording.EntitySnap f = findKey(fr.get(k), key);
+				if (f != null) { nb = f; nt = fr.get(k).tick(); break; }
+			}
+			int pt = fr.get(pj).tick();
+			if (nb == null || nt <= pt || t <= pt) {
+				out.add(new GhostPose(key, s, s.x(), s.y(), s.z(), s.yaw(), s.pitch(), s.headYaw(), s.bodyYaw()));
 				continue;
 			}
+			double f = Math.max(0, Math.min(1.0, (t - pt) / (nt - pt)));
 			double dx = nb.x() - s.x(), dy = nb.y() - s.y(), dz = nb.z() - s.z();
 			if (dx * dx + dy * dy + dz * dz > TELEPORT_DIST_SQ) {
-				out.add(new GhostPose(s.key(), s, s.x(), s.y(), s.z(), s.yaw(), s.pitch(), s.headYaw(), s.bodyYaw()));
+				out.add(new GhostPose(key, s, s.x(), s.y(), s.z(), s.yaw(), s.pitch(), s.headYaw(), s.bodyYaw()));
 				continue;
 			}
 			float ff = (float) f;
-			out.add(new GhostPose(s.key(), s, s.x() + dx * f, s.y() + dy * f, s.z() + dz * f,
+			out.add(new GhostPose(key, s, s.x() + dx * f, s.y() + dy * f, s.z() + dz * f,
 				lerpAngle(s.yaw(), nb.yaw(), ff), s.pitch() + (nb.pitch() - s.pitch()) * ff,
 				lerpAngle(s.headYaw(), nb.headYaw(), ff), lerpAngle(s.bodyYaw(), nb.bodyYaw(), ff)));
 		}
 		return out;
+	}
+
+	private static Recording.EntitySnap findKey(Recording.EntityFrame f, int key) {
+		for (Recording.EntitySnap s : f.snaps()) if (s.key() == key) return s;
+		return null;
 	}
 
 	/**

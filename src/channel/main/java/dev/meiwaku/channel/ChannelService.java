@@ -457,6 +457,7 @@ public final class ChannelService {
 		p.getInventory().clearContent();
 		give(p, "camera");
 		give(p, "sd_card");
+		give(p, "smartphone");
 		p.setGameMode(GameType.SURVIVAL);
 		// 街のスタート地点があればそこへ。MapApi 未登録・スタート地点なしならその場で始める
 		dev.meiwaku.core.api.MapApi map = dev.meiwaku.core.api.MapApi.get();

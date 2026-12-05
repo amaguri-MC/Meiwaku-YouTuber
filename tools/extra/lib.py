@@ -207,7 +207,13 @@ def box(frm, to, tex, **kw):
 
 
 def model(tex_ref, elements, parent='minecraft:block/block', size=32, display=None):
-    m = {'parent': parent, 'texture_size': [size, size],
+    # 26.2 の CuboidModel は texture_size を読まない（apidump のフィールドに無い）。UV は常に 0〜16 の範囲＝テクスチャ全体。
+    # そこでシート上の座標（0〜size）を 16/size 倍して書く。
+    k = 16.0 / size
+    for e in elements:
+        for f in e['faces'].values():
+            f['uv'] = [round(v * k, 4) for v in f['uv']]
+    m = {'parent': parent,
          'textures': {'0': tex_ref, 'particle': tex_ref}, 'elements': elements}
     if display:
         m['display'] = display

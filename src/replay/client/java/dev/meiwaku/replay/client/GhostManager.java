@@ -32,6 +32,7 @@ final class GhostManager {
 		Entity e;
 		float lastBody, lastHead;
 		boolean hurtPrev;
+		double lastX, lastZ;
 		String mainHand = "";
 	}
 
@@ -99,6 +100,8 @@ final class GhostManager {
 		if (e instanceof Mob m) m.setNoAi(true);
 		Ghost g = new Ghost();
 		g.e = e;
+		g.lastX = p.x();
+		g.lastZ = p.z();
 		if (e instanceof LivingEntity l) {
 			l.yBodyRot = p.bodyYaw();
 			l.yBodyRotO = p.bodyYaw();
@@ -115,6 +118,9 @@ final class GhostManager {
 	private static void apply(Ghost g, PlaybackTimeline.GhostPose p) {
 		Entity e = g.e;
 		Recording.EntitySnap s = p.base();
+		double dx = p.x() - g.lastX, dz = p.z() - g.lastZ;
+		g.lastX = p.x();
+		g.lastZ = p.z();
 		e.setPos(p.x(), p.y(), p.z());
 		e.setYRot(p.yaw());
 		e.setXRot(p.pitch());
@@ -123,6 +129,11 @@ final class GhostManager {
 		e.setSprinting((f & Recording.FLAG_SPRINT) != 0);
 		e.setRemainingFireTicks((f & Recording.FLAG_FIRE) != 0 ? 40 : 0);
 		if (!(e instanceof LivingEntity l)) return;
+
+		// 歩行アニメ: Level の tick は位置を上書きする前に走るので差分が 0 になる。ここで位置の差分から更新する。
+		float moved = (float) Math.sqrt(dx * dx + dz * dz);
+		if (moved > 4f) moved = 0f; // 瞬間移動は歩きにしない
+		l.walkAnimation.update(Math.min(moved * 4f, 1f), 0.8f, 1.0f);
 
 		l.yBodyRotO = g.lastBody;
 		l.yHeadRotO = g.lastHead;

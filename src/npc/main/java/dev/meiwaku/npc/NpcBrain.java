@@ -547,6 +547,7 @@ final class NpcBrain {
 	/** 追ってよい相手か（隠れ・変装中でない、警備員なら買収されていない・設定が off でない）。 */
 	boolean pursuable(Player p) {
 		if (!ReactionRules.canPursue(npc.role(), p.getUUID())) return false;
+		if (ReactionRules.isChaser(npc.role()) && npc.level() instanceof ServerLevel pl && NpcCaptures.isProtected(pl, p.getUUID())) return false; // 確保中・解放後10秒は追わない
 		if (ReactionRules.isChaser(npc.role()) && npc.level() instanceof ServerLevel gl && NpcGoodDeeds.isActive(gl, p.getUUID())) return false; // 良いことをした直後30秒は追わない
 		if (npc.role() == NpcRole.SECURITY) {
 			if (secMode() == NpcSettings.Security.OFF) return false;
@@ -619,21 +620,14 @@ final class NpcBrain {
 		}
 	}
 
-	/** 警備員が追いついた: 確保 → マップの出口へつまみ出し → そのマップは30秒出禁。 */
+	/** 警備員が追いついた: 確保 → 2秒の演出（NpcCaptures）→ 出口へつまみ出し → すぐ自由。そのマップは30秒出禁。 */
 	private void escort(ServerLevel level, Player p) {
 		npc.getNavigation().stop();
+		if (!NpcCaptures.begin(level, p, npc)) return; // すでに確保中
 		npc.sayText('A', NpcLines.CAUGHT, 60);
 		npc.swing(InteractionHand.MAIN_HAND);
 		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.NEUTRAL, 1.0F, 0.8F);
-		String key = NpcBans.areaKey(level, npc.blockPosition());
-		Vec3 exit = exitFor(level, p);
-		NpcBans.ban(level, p.getUUID(), key);
-		if (p.isPassenger()) p.stopRiding(); // カートなどに乗っていたら降ろす
-		p.teleportTo(level, exit.x, exit.y, exit.z, Set.of(), p.getYRot(), p.getXRot(), true);
-		if (p instanceof ServerPlayer sp) {
-			sp.sendSystemMessage(Component.literal("警備員につまみ出された！ このエリアは30秒間出禁です"), true);
-		}
-		npc.fireType(PrankType.SECURITY_CAUGHT, p, npc);
+		NpcCaptures.fireCaught(npc, p);
 		NpcReactions.broadcast(level, npc.position(), 14.0, Reaction.LAUGH, p, npc, 4);
 		task = Task.STAND;
 		timer = 70;
@@ -641,31 +635,6 @@ final class NpcBrain {
 		lookEntity = null;
 		working = false;
 		target = null;
-	}
-
-	/** つまみ出し先: MapApi.exitPoint、無ければ警備員から見て反対側へ20ブロック離れた立てる場所。 */
-	private Vec3 exitFor(ServerLevel level, Player p) {
-		MapApi api = MapApi.get();
-		if (api != null) {
-			Optional<Vec3> e = api.exitPoint(level, p.blockPosition());
-			if (e.isEmpty()) e = api.exitPoint(level, npc.blockPosition());
-			if (e.isPresent()) return e.get();
-		}
-		Vec3 dir = p.position().subtract(npc.position());
-		dir = new Vec3(dir.x, 0, dir.z);
-		if (dir.lengthSqr() < 1.0E-4) dir = new Vec3(1, 0, 0);
-		dir = dir.normalize();
-		double[] angles = {0, 0.6, -0.6, 1.2, -1.2, 2.0, -2.0, Math.PI};
-		for (double a : angles) {
-			double cos = Math.cos(a), sin = Math.sin(a);
-			double dx = dir.x * cos - dir.z * sin;
-			double dz = dir.x * sin + dir.z * cos;
-			BlockPos probe = BlockPos.containing(p.getX() + dx * 20, p.getY(), p.getZ() + dz * 20);
-			if (!level.isLoaded(probe)) continue;
-			BlockPos ok = NpcWorld.findStandable(level, probe, 5, 8);
-			if (ok != null) return Vec3.atBottomCenterOf(ok);
-		}
-		return new Vec3(p.getX() + dir.x * 20, p.getY(), p.getZ() + dir.z * 20);
 	}
 
 	/** 出禁中のプレイヤーを見つけたら追う（警備員）。 */

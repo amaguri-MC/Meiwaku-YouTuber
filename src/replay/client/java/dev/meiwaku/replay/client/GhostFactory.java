@@ -1,10 +1,12 @@
 package dev.meiwaku.replay.client;
 
 import dev.meiwaku.core.Meiwaku;
+import dev.meiwaku.core.replay.GhostAppearance;
 import dev.meiwaku.core.replay.Recording;
 import java.lang.reflect.Field;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -39,6 +41,18 @@ final class GhostFactory {
 	private static boolean reflected;
 
 	static Entity create(ClientLevel level, Recording.EntitySnap s) {
+		Entity e = createRaw(level, s);
+		if (e != null) {
+			try {
+				GhostAppearance.apply(s.typeId(), e, s.extra());
+			} catch (Throwable t) {
+				Meiwaku.LOG.warn("GhostAppearance.apply に失敗 {}", s.typeId(), t);
+			}
+		}
+		return e;
+	}
+
+	private static Entity createRaw(ClientLevel level, Recording.EntitySnap s) {
 		try {
 			return switch (s.typeId()) {
 				case "minecraft:player" -> mannequin(level, s.name());
@@ -94,15 +108,25 @@ final class GhostFactory {
 	private static Entity mannequin(ClientLevel level, String name) {
 		Mannequin m = EntityTypes.MANNEQUIN.create(level, EntitySpawnReason.LOAD);
 		if (m == null) return null;
+		Minecraft mc = Minecraft.getInstance();
+		ClientPacketListener conn = mc.getConnection();
+		PlayerInfo info = conn == null || name.isEmpty() ? null : conn.getPlayerInfo(name);
+		ResolvableProfile profile = info != null ? ResolvableProfile.createResolved(info.getProfile())
+			: ResolvableProfile.createUnresolved(name.isEmpty() ? "Steve" : name);
 		reflect();
-		if (profileAccessor != null) {
-			Minecraft mc = Minecraft.getInstance();
-			ClientPacketListener conn = mc.getConnection();
-			PlayerInfo info = conn == null || name.isEmpty() ? null : conn.getPlayerInfo(name);
-			ResolvableProfile profile = info != null ? ResolvableProfile.createResolved(info.getProfile())
-				: ResolvableProfile.createUnresolved(name.isEmpty() ? "Steve" : name);
-			m.getEntityData().set(profileAccessor, profile);
+		boolean ok = false;
+		// 公開 API（Entity#setComponent → Mannequin#applyImplicitComponent）を先に試し、効いたか確かめる。
+		try {
+			m.setComponent(DataComponents.PROFILE, profile);
+			ok = profile.equals(m.get(DataComponents.PROFILE));
+		} catch (RuntimeException e) {
+			Meiwaku.LOG.warn("Mannequin に PROFILE コンポーネントを設定できない: {}", e.toString());
 		}
+		if (!ok && profileAccessor != null) {
+			m.getEntityData().set(profileAccessor, profile);
+			ok = profile.equals(m.get(DataComponents.PROFILE));
+		}
+		if (!ok) Meiwaku.LOG.warn("ゴーストのスキンを設定できなかった（{}）。既定のスキンになる", name);
 		if (descriptionAccessor != null) m.getEntityData().set(descriptionAccessor, Optional.empty());
 		if (!name.isEmpty()) {
 			m.setCustomName(Component.literal(name));
