@@ -11,6 +11,8 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -37,6 +39,8 @@ final class NpcFavors {
 		Type type;
 		long expire;
 		String itemName;
+		String noun;
+		String favorId;
 		UUID itemEntity;
 		Vec3 dest;
 		UUID destNpc;
@@ -82,20 +86,38 @@ final class NpcFavors {
 		// ④ 転んでいる人を起こす
 		if (n.isFallen()) return helpUp(level, n, p);
 		if (q != null) {
-			if (q.type == Type.DELIVER && n.getUUID().equals(q.destNpc)) {
-				if (isNamed(held, PACKAGE_NAME)) {
-					held.shrink(1);
+			if (q.type == Type.DELIVER && n.getUUID().equals(q.destNpc)) { // 荷物の届け先の NPC
+				ItemStack pk = findFavorItem(p, q.favorId);
+				if (pk != null) {
+					pk.shrink(1);
 					complete(level, q, p, n);
+				} else if (hasOtherFavorItem(p, held)) {
+					bar(p, "これは私宛ての荷物じゃないです");
+					n.sayText('N', "それは違う荷物ですね…", 50);
 				} else {
+					bar(p, "荷物を持っていない（「" + PACKAGE_NAME + "」を持ってから話しかけよう）");
 					n.sayText('N', "荷物はまだですか？", 50);
 				}
 				return InteractionResult.SUCCESS_SERVER;
 			}
-			if (n.getUUID().equals(q.giver)) {
-				if (q.type == Type.LOST_ITEM && isNamed(held, q.itemName)) {
-					held.shrink(1);
-					complete(level, q, p, n);
+			if (n.getUUID().equals(q.giver)) { // お願いした本人
+				if (q.type == Type.LOST_ITEM) {
+					ItemStack it = findFavorItem(p, q.favorId); // 持ち物のどこにあっても渡せる
+					if (it != null) {
+						it.shrink(1);
+						complete(level, q, p, n);
+					} else if (hasOtherFavorItem(p, held)) {
+						bar(p, "これは私の" + q.noun + "じゃないです");
+						n.sayText('N', "それは私のじゃないです…", 50);
+					} else {
+						bar(p, q.noun + "を持っていない（光っている「" + q.itemName + "」を拾ってから話しかけよう）");
+						n.sayText('N', NpcLines.REMIND[RND.nextInt(NpcLines.REMIND.length)], 50);
+					}
+				} else if (q.type == Type.DELIVER) {
+					bar(p, "荷物を届け先に渡そう（光の柱の場所）");
+					n.sayText('N', NpcLines.REMIND[RND.nextInt(NpcLines.REMIND.length)], 50);
 				} else {
+					bar(p, "目的地（光の柱）まで一緒に歩こう");
 					n.sayText('N', NpcLines.REMIND[RND.nextInt(NpcLines.REMIND.length)], 50);
 				}
 				return InteractionResult.SUCCESS_SERVER;
@@ -109,10 +131,35 @@ final class NpcFavors {
 		return null;
 	}
 
-	private static boolean isNamed(ItemStack st, String name) {
-		if (st == null || st.isEmpty()) return false;
-		Component c = st.get(DataComponents.CUSTOM_NAME);
-		return c != null && c.getString().equals(name);
+	/** お願いの品か（CUSTOM_DATA の favorId で照合。名前や ItemStack の同一性は拾うと変わるので使わない）。 */
+	private static String favorIdOf(ItemStack st) {
+		if (st == null || st.isEmpty()) return "";
+		CustomData cd = st.get(DataComponents.CUSTOM_DATA);
+		return cd == null ? "" : cd.copyTag().getStringOr("favorId", "");
+	}
+
+	private static void tagFavor(ItemStack st, String id) {
+		CompoundTag t = new CompoundTag();
+		t.putString("favorId", id);
+		st.set(DataComponents.CUSTOM_DATA, CustomData.of(t));
+	}
+
+	/** 持ち物のどこにあっても（手に持っていなくても）探す。 */
+	private static ItemStack findFavorItem(Player p, String id) {
+		for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+			ItemStack st = p.getInventory().getItem(i);
+			if (!st.isEmpty() && id.equals(favorIdOf(st))) return st;
+		}
+		return null;
+	}
+
+	/** 別のお願いの品（favorId が違う）を手に持っているか。 */
+	private static boolean hasOtherFavorItem(Player p, ItemStack held) {
+		return !favorIdOf(held).isEmpty();
+	}
+
+	private static void bar(Player p, String text) {
+		if (p instanceof ServerPlayer sp) sp.sendSystemMessage(Component.literal(text), true);
 	}
 
 	private static InteractionResult helpUp(ServerLevel level, NpcEntity n, Player p) {
@@ -139,6 +186,7 @@ final class NpcFavors {
 		q.player = p.getUUID();
 		q.giver = n.getUUID();
 		q.type = type;
+		q.favorId = UUID.randomUUID().toString();
 		q.expire = level.getGameTime() + QUEST_TTL;
 		switch (type) {
 			case LOST_ITEM -> {
@@ -149,6 +197,8 @@ final class NpcFavors {
 				int k = RND.nextInt(3);
 				ItemStack st = new ItemStack(k == 0 ? Items.LEATHER : k == 1 ? Items.TRIPWIRE_HOOK : Items.CLOCK);
 				st.set(DataComponents.CUSTOM_NAME, Component.literal(names[k]));
+				tagFavor(st, q.favorId);
+				q.noun = names[k].substring(5);
 				ItemEntity ie = new ItemEntity(level, spot.getX() + 0.5, spot.getY() + 0.3, spot.getZ() + 0.5, st);
 				ie.setUnlimitedLifetime();
 				ie.setGlowingTag(true);
@@ -165,6 +215,7 @@ final class NpcFavors {
 				if (dest == null && spot == null) { n.sayText('N', NpcLines.REQUEST_FAIL[0], 50); return; }
 				ItemStack pk = new ItemStack(Items.PAPER);
 				pk.set(DataComponents.CUSTOM_NAME, Component.literal(PACKAGE_NAME));
+				tagFavor(pk, q.favorId);
 				if (!p.getInventory().add(pk)) p.drop(pk, false);
 				n.sayText('S', NpcLines.ASK_DELIVER[RND.nextInt(NpcLines.ASK_DELIVER.length)], 100);
 				if (dest != null) {
@@ -184,8 +235,7 @@ final class NpcFavors {
 				n.brain().startGuide(p, q.dest);
 			}
 		}
-		if (q.dest == null) { n.sayText('N', NpcLines.REQUEST_FAIL[0], 50); return; }
-		ACTIVE.put(p.getUUID(), q);
+		ACTIVE.put(p.getUUID(), q); // LOST_ITEM は目的地を持たない（以前はここで dest==null なら登録せず中断していた＝落とし物が一切クリアできない原因）
 	}
 
 	private static NpcEntity pickOtherNpc(ServerLevel level, NpcEntity n) {
@@ -216,13 +266,16 @@ final class NpcFavors {
 		for (Quest q : new ArrayList<>(ACTIVE.values())) {
 			ServerPlayer p = server.getPlayerList().getPlayer(q.player);
 			if (p == null || !p.isAlive() || !(p.level() instanceof ServerLevel level)) { cancel(null, q, null, false); continue; }
-			Entity ge = level.getEntity(q.giver);
-			if (!(ge instanceof NpcEntity giver) || giver.isDeadOrDying()) { cancel(level, q, p, true); continue; }
 			if (level.getGameTime() >= q.expire) { cancel(level, q, p, true); continue; }
+			Entity ge = level.getEntity(q.giver);
+			if (ge instanceof NpcEntity gd && gd.isDeadOrDying()) { cancel(level, q, p, true); continue; }
+			if (!(ge instanceof NpcEntity giver)) continue; // チャンクが読み込まれていない間は待つ（期限が来れば取り消し）
 			NpcEntity destNpc = null;
 			if (q.destNpc != null) {
-				if (level.getEntity(q.destNpc) instanceof NpcEntity d && !d.isDeadOrDying()) { destNpc = d; q.dest = d.position(); }
-				else { cancel(level, q, p, true); continue; }
+				Entity de = level.getEntity(q.destNpc);
+				if (de instanceof NpcEntity d && !d.isDeadOrDying()) { destNpc = d; q.dest = d.position(); }
+				else if (de instanceof NpcEntity) { cancel(level, q, p, true); continue; } // 届け先が倒れた
+				else continue; // 届け先のチャンクが未読込の間は待つ
 			}
 			long t = level.getGameTime();
 			if (q.dest != null && t % 10 == 0) { // 目的地を光の柱で示す
@@ -230,24 +283,40 @@ final class NpcFavors {
 			}
 			switch (q.type) {
 				case DELIVER -> {
-					if (q.destNpc == null && q.dest != null && p.distanceToSqr(q.dest) < 9.0 && takePackage(p)) complete(level, q, p, giver);
+					if (q.destNpc == null && q.dest != null && p.distanceToSqr(q.dest) < 9.0 && takePackage(p, q.favorId)) complete(level, q, p, giver);
 				}
 				case GUIDE -> {
 					if (giver.distanceTo(p) > 30.0) { cancel(level, q, p, true); continue; }
 					if (!giver.brain().isGuiding() && t % 10 == 0 && !giver.isFallen()) giver.brain().startGuide(p, q.dest);
 					if (giver.distanceToSqr(q.dest) < 20.0 && giver.distanceTo(p) < 10.0) complete(level, q, p, giver);
 				}
-				default -> { }
+				case LOST_ITEM -> { // 落とし物が消えた（時間・他人が拾った等）かつ持っていなければ、近くに置き直す
+					if (t % 100 == 0 && q.itemEntity != null && !(level.getEntity(q.itemEntity) instanceof ItemEntity)
+						&& findFavorItem(p, q.favorId) == null) respawnLostItem(level, q, giver);
+				}
 			}
 		}
 	}
 
-	private static boolean takePackage(Player p) {
-		for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
-			ItemStack st = p.getInventory().getItem(i);
-			if (isNamed(st, PACKAGE_NAME)) { st.shrink(1); return true; }
-		}
-		return false;
+	private static void respawnLostItem(ServerLevel level, Quest q, NpcEntity giver) {
+		BlockPos spot = null;
+		for (int i = 0; i < 12 && spot == null; i++) spot = NpcWorld.randomStandable(level, giver.blockPosition(), 16, RND, 4);
+		if (spot == null) return;
+		ItemStack st = new ItemStack(q.itemName.endsWith("財布") ? Items.LEATHER : q.itemName.endsWith("鍵") ? Items.TRIPWIRE_HOOK : Items.CLOCK);
+		st.set(DataComponents.CUSTOM_NAME, Component.literal(q.itemName));
+		tagFavor(st, q.favorId);
+		ItemEntity ie = new ItemEntity(level, spot.getX() + 0.5, spot.getY() + 0.3, spot.getZ() + 0.5, st);
+		ie.setUnlimitedLifetime();
+		ie.setGlowingTag(true);
+		level.addFreshEntity(ie);
+		q.itemEntity = ie.getUUID();
+	}
+
+	private static boolean takePackage(Player p, String id) {
+		ItemStack st = findFavorItem(p, id);
+		if (st == null) return false;
+		st.shrink(1);
+		return true;
 	}
 
 	// ------------------------------------------------------------------ 終了
