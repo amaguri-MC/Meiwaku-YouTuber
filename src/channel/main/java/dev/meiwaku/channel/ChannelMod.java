@@ -1,6 +1,7 @@
 package dev.meiwaku.channel;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import dev.meiwaku.channel.net.ChannelPayloads;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -10,6 +11,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -33,30 +35,62 @@ public class ChannelMod implements ModInitializer {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ChannelService.onDisconnect(handler.getPlayer()));
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> ChannelService.onServerStopped());
 
-		// デバッグ: /meiwaku channel money <数> | reset | stats （OP）
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> ChannelService.onJoin(handler.getPlayer()));
+
+		// /meiwaku start | start confirm / channel create | invite | join | leave | kick | info（誰でも）
+		// /meiwaku channel money <数> | reset | stats（デバッグ。OP）
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> dispatcher.register(
 			Commands.literal("meiwaku")
-				// /meiwaku start: 誰でも自分に使える。チャンネル初期化 + カメラとSDカードだけ持ってサバイバルで開始
-				.then(Commands.literal("start").executes(ctx -> {
-					ChannelService.start(ctx.getSource().getPlayerOrException());
-					return 1;
-				}))
+				// 持ち物（カメラ・SD・スマホ）を持って開始。チャンネルが無ければ作る。オーナーが進捗ありで打つと確認が出る
+				.then(Commands.literal("start")
+					.executes(ctx -> {
+						ChannelService.start(ctx.getSource().getPlayerOrException());
+						return 1;
+					})
+					.then(Commands.literal("confirm").executes(ctx -> {
+						ChannelService.startConfirmed(ctx.getSource().getPlayerOrException());
+						return 1;
+					})))
 				.then(Commands.literal("channel")
-				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-				.then(Commands.literal("money").then(Commands.argument("amount", IntegerArgumentType.integer()).executes(ctx -> {
-					ServerPlayer p = ctx.getSource().getPlayerOrException();
-					int amount = IntegerArgumentType.getInteger(ctx, "amount");
-					ChannelService.addMoney(p, amount);
-					ctx.getSource().sendSuccess(() -> Component.literal("所持金を " + amount + "円 増やした"), true);
+				.then(Commands.literal("create").then(Commands.argument("name", StringArgumentType.greedyString()).executes(ctx -> {
+					ChannelMembership.create(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "name"));
 					return 1;
 				})))
-				.then(Commands.literal("reset").executes(ctx -> {
+				.then(Commands.literal("invite").then(Commands.argument("player", EntityArgument.player()).executes(ctx -> {
+					ChannelMembership.invite(ctx.getSource().getPlayerOrException(), EntityArgument.getPlayer(ctx, "player"));
+					return 1;
+				})))
+				.then(Commands.literal("join").then(Commands.argument("name", StringArgumentType.greedyString()).executes(ctx -> {
+					ChannelMembership.join(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "name"));
+					return 1;
+				})))
+				.then(Commands.literal("leave").executes(ctx -> {
+					ChannelMembership.leave(ctx.getSource().getPlayerOrException());
+					return 1;
+				}))
+				.then(Commands.literal("kick").then(Commands.argument("player", EntityArgument.player()).executes(ctx -> {
+					ChannelMembership.kick(ctx.getSource().getPlayerOrException(), EntityArgument.getPlayer(ctx, "player"));
+					return 1;
+				})))
+				.then(Commands.literal("info").executes(ctx -> {
+					ChannelMembership.info(ctx.getSource().getPlayerOrException());
+					return 1;
+				}))
+				.then(Commands.literal("money").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+					.then(Commands.argument("amount", IntegerArgumentType.integer()).executes(ctx -> {
+						ServerPlayer p = ctx.getSource().getPlayerOrException();
+						int amount = IntegerArgumentType.getInteger(ctx, "amount");
+						ChannelService.addMoney(p, amount);
+						ctx.getSource().sendSuccess(() -> Component.literal("チャンネルの所持金を " + amount + "円 増やした"), true);
+						return 1;
+					})))
+				.then(Commands.literal("reset").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).executes(ctx -> {
 					ServerPlayer p = ctx.getSource().getPlayerOrException();
 					ChannelService.reset(p);
 					ctx.getSource().sendSuccess(() -> Component.literal("チャンネルをリセットした"), true);
 					return 1;
 				}))
-				.then(Commands.literal("stats").executes(ctx -> {
+				.then(Commands.literal("stats").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).executes(ctx -> {
 					ServerPlayer p = ctx.getSource().getPlayerOrException();
 					String text = ChannelService.stats(p);
 					ctx.getSource().sendSuccess(() -> Component.literal(text), false);

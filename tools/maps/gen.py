@@ -73,6 +73,12 @@ def main():
         polish.apply(name, m)
         flavor.apply(name, m)
         polish.fix_tall(m)
+        seen_sec = False                                    # 警備員は1施設に最大1人。ほかは客（オフィスは社員）に置き換える
+        for k, (t, s, v) in enumerate(m.markers):
+            if t == 'npc' and s == 'SECURITY':
+                if seen_sec:
+                    m.markers[k] = (t, 'OFFICE_WORKER' if name == 'office' else 'SHOPPER', v)
+                seen_sec = True
         moved = m.snap_markers()
         if moved:
             print('  %s: %d 件のマーカーを立てる場所へずらした' % (name, moved))

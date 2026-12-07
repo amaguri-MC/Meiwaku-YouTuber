@@ -19,6 +19,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -89,16 +90,42 @@ public class ShoppingCartEntity extends Entity {
 	public ItemStack getPickResult() { return new ItemStack(ModItems.SHOPPING_CART); }
 
 	/**
-	 * 運転手は持ち手の後ろに立つ（足が地面の高さ、中心から後ろへ 0.95）。mob はかごの中（底の上面 約0.42）。
-	 * 乗り手の足元 = getPassengerRidingPosition − 乗り手.getVehicleAttachmentPoint（Entity#positionRider）なので、
-	 * 取り付け点を足しておき、足元がちょうど local の位置になるようにする。local はカートの向き(yRot)と一緒に回る。
+	 * 乗り手の「足元」の位置（カート中心からの local。カートの向き yRot で回る）。
+	 * プレイヤーは座りポーズを避けられない（apidump に shouldRiderSit 相当の宣言が無い）ので、かごの中に座る:
+	 * 足元の高さ 0.45 = かごの底の上面。プレイヤーは後ろ寄り、mob は前寄り（プレイヤーがいなければ中央）。
+	 */
+	private Vec3 seatLocal(Entity passenger) {
+		if (passenger instanceof Player) return new Vec3(0.0, 0.45, -0.2);
+		boolean hasPlayer = this.getPassengers().stream().anyMatch(e -> e instanceof Player);
+		return new Vec3(0.0, 0.45, hasPlayer ? 0.35 : 0.1);
+	}
+
+	private Vec3 seatWorld(Entity passenger) {
+		return this.position().add(this.seatLocal(passenger).yRot((float) Math.toRadians(-this.getYRot())));
+	}
+
+	/**
+	 * Entity#positionRider(Entity)（final）は、この protected 版を MoveFunction（既定は setPos = 足元の座標）つきで呼ぶ。
+	 * Boat・Minecart・Horse もこちらを override している。取り付け点の差し引きに頼らず、足元の座標を直接渡す。
 	 */
 	@Override
-	public Vec3 getPassengerRidingPosition(Entity passenger) {
-		Vec3 local = passenger instanceof Player ? new Vec3(0.0, 0.0, -0.95) : new Vec3(0.0, 0.42, 0.15);
-		Vec3 rotated = local.yRot((float) Math.toRadians(-this.getYRot()));
-		return this.position().add(rotated).add(passenger.getVehicleAttachmentPoint(this));
+	protected void positionRider(Entity passenger, Entity.MoveFunction move) {
+		if (!this.hasPassenger(passenger)) return;
+		Vec3 p = this.seatWorld(passenger);
+		move.accept(passenger, p.x, p.y, p.z);
 	}
+
+	/** 他の処理（降り位置など）が参照する場合のため、positionRider と同じ足元になる値を返す（足元 + 取り付け点）。 */
+	@Override
+	public Vec3 getPassengerRidingPosition(Entity passenger) {
+		return this.seatWorld(passenger).add(passenger.getVehicleAttachmentPoint(this));
+	}
+
+	// ---------------------------------------------------------------- クライアントの補間（Boat・Minecart と同じ InterpolationHandler）
+	private final InterpolationHandler interpolation = new InterpolationHandler(this, 3);
+
+	@Override
+	public InterpolationHandler getInterpolation() { return this.interpolation; }
 
 	// ---------------------------------------------------------------- 当たり判定（長さ 1.6 × 幅 0.9 を向きに合わせた外接 AABB）
 	private static final double BOX_LEN = 1.6, BOX_WID = 0.9, BOX_H = 1.0;
@@ -219,6 +246,7 @@ public class ShoppingCartEntity extends Entity {
 		super.tick();
 		this.refreshBox();
 		if (this.level().isClientSide()) {
+			if (this.interpolation.hasActiveInterpolation()) this.interpolation.interpolate();
 			this.tickWheels();
 			return;
 		}

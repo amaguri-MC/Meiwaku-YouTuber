@@ -4,6 +4,7 @@ import dev.meiwaku.channel.data.Channel;
 import dev.meiwaku.channel.data.ChannelData;
 import dev.meiwaku.channel.data.Video;
 import dev.meiwaku.channel.logic.ChannelBalance;
+import dev.meiwaku.channel.logic.ChannelRoster;
 import dev.meiwaku.channel.logic.CommentGenerator;
 import dev.meiwaku.channel.logic.ShopCatalog;
 import dev.meiwaku.channel.logic.TitleGenerator;
@@ -58,13 +59,25 @@ public final class ChannelService {
 	public static void openPc(ServerPlayer p, BlockPos pos) {
 		Session s = new Session(true, p.level().dimension(), pos);
 		VIEWERS.put(p.getUUID(), s);
-		boolean ready = ChannelData.get(p.level().getServer()).channel(p.getUUID()).started || p.isCreative();
+		syncName(p);
+		boolean ready = ChannelData.get(p.level().getServer()).ofOrBlank(p.getUUID()).started || p.isCreative();
 		send(p, true, s, ready ? "" : NOT_STARTED, ready);
 	}
 
 	private static final String NOT_STARTED = "/meiwaku start で始めよう！（始めるまでアップロードと買い物はできません）";
 
+	/** 名簿に残す名前を最新にする。 */
+	static void syncName(ServerPlayer p) {
+		ChannelData data = ChannelData.get(p.level().getServer());
+		ChannelRoster.Group g = data.roster().groupOf(p.getUUID());
+		if (g != null && !p.getName().getString().equals(g.nameOf(p.getUUID()))) {
+			g.rename(p.getUUID(), p.getName().getString());
+			data.setDirty();
+		}
+	}
+
 	public static void openPhone(ServerPlayer p) {
+		syncName(p);
 		Session s = new Session(false, p.level().dimension(), BlockPos.ZERO);
 		VIEWERS.put(p.getUUID(), s);
 		send(p, true, s, "", true);
@@ -84,9 +97,7 @@ public final class ChannelService {
 	private static Snapshot snapshot(ServerPlayer p, Session s, String msg, boolean ok) {
 		MinecraftServer server = p.level().getServer();
 		ChannelData data = ChannelData.get(server);
-		Channel ch = data.channel(p.getUUID());
-		ensureName(ch, p);
-		long now = server.overworld().getGameTime();
+		Channel ch = data.ofOrBlank(p.getUUID());
 		int ban = 0;  // 時間で待たされる停止は廃止（BAN は即リセット）
 
 		List<Snapshot.ClipInfo> clips = new ArrayList<>();
@@ -115,7 +126,7 @@ public final class ChannelService {
 			Video v = ch.videos.get(i);
 			boolean trending = (v.flags & Video.FLAG_TRENDING_NOTIFIED) != 0 && v.growing();
 			int ageSec = (int) Math.max(0, (System.currentTimeMillis() - v.uploadedMs) / 1000L);
-			videos.add(new Snapshot.VideoInfo(v.id, v.title, v.views, v.likes(), v.goodPct, v.growing(), trending, ageSec, v.visibleComments()));
+			videos.add(new Snapshot.VideoInfo(v.id, v.title, v.views, v.likes(), v.goodPct, v.growing(), trending, ageSec, v.visibleComments(), v.uploader));
 		}
 
 		List<Snapshot.ShopInfo> shop = new ArrayList<>();
@@ -125,11 +136,21 @@ public final class ChannelService {
 				if (BuiltInRegistries.ITEM.containsKey(id)) shop.add(new Snapshot.ShopInfo(e.id(), e.price()));
 			}
 		}
-		return new Snapshot(ch.name, ch.subs, ch.money, ch.totalViews, (int) Math.round(ch.flame), ban, clips, videos, shop, msg, ok, ch.awards);
-	}
-
-	private static void ensureName(Channel ch, ServerPlayer p) {
-		if (ch.name == null || ch.name.isEmpty()) ch.name = p.getName().getString() + "チャンネル";
+		boolean has = data.of(p.getUUID()) != null;
+		List<Snapshot.MemberInfo> members = new ArrayList<>();
+		List<String> nearby = new ArrayList<>();
+		if (has) {
+			for (ChannelRoster.Member m : ch.group.members)
+				members.add(new Snapshot.MemberInfo(m.name.isEmpty() ? "？" : m.name, server.getPlayerList().getPlayer(m.id) != null, ch.group.isOwner(m.id)));
+			for (ServerPlayer o : server.getPlayerList().getPlayers()) {
+				if (o == p || o.level() != p.level() || o.distanceToSqr(p) > 20 * 20) continue;
+				if (data.roster().groupOf(o.getUUID()) != null) continue;  // もう他のチャンネルに入っている人は招待できない
+				nearby.add(o.getName().getString());
+			}
+		}
+		String cname = has ? ch.name() : "（まだチャンネルがありません）";
+		return new Snapshot(cname, ch.subs, ch.money, ch.totalViews, (int) Math.round(ch.flame), ban, clips, videos, shop, msg, ok, ch.awards,
+			members, nearby, has && ch.group.isOwner(p.getUUID()), has);
 	}
 
 	private static Recording.Header header(MinecraftServer server, UUID id) {
@@ -156,6 +177,7 @@ public final class ChannelService {
 			case ChannelPayloads.OP_WATCH -> watch(p, a.a());
 			case ChannelPayloads.OP_COMMENTS -> comments(p, a.a());
 			case ChannelPayloads.OP_BUY -> buy(p, s, a.a(), a.n());
+			case ChannelPayloads.OP_INVITE -> ChannelMembership.inviteByName(p, a.a());
 			default -> { }
 		}
 	}
@@ -194,7 +216,7 @@ public final class ChannelService {
 
 	private static void watch(ServerPlayer p, String vid) {
 		UUID id = parse(vid);
-		Channel ch = ChannelData.get(p.level().getServer()).channel(p.getUUID());
+		Channel ch = ChannelData.get(p.level().getServer()).ofOrBlank(p.getUUID());
 		Video v = id == null ? null : ch.video(id);
 		if (v == null) { update(p, "その動画は見つかりません", false); return; }
 		ReplayApi api = ReplayApi.get();
@@ -208,7 +230,7 @@ public final class ChannelService {
 
 	private static void comments(ServerPlayer p, String vid) {
 		UUID id = parse(vid);
-		Channel ch = ChannelData.get(p.level().getServer()).channel(p.getUUID());
+		Channel ch = ChannelData.get(p.level().getServer()).ofOrBlank(p.getUUID());
 		Video v = id == null ? null : ch.video(id);
 		if (v == null) return;
 		List<Video.Comment> vis = new ArrayList<>();
@@ -228,9 +250,10 @@ public final class ChannelService {
 		MinecraftServer server = p.level().getServer();
 		if (!atPc(p, s)) { update(p, "アップロードはPCの前でだけできます", false); return; }
 		ChannelData data = ChannelData.get(server);
-		Channel ch = data.channel(p.getUUID());
+		Channel ch = p.isCreative() ? data.ensure(p.getUUID(), p.getName().getString()) : data.of(p.getUUID());
 		long now = server.overworld().getGameTime();
-		if (!ch.started && !p.isCreative()) { update(p, NOT_STARTED, false); return; }
+		if (ch == null || (!ch.started && !p.isCreative())) { update(p, NOT_STARTED, false); return; }
+		String who = p.getName().getString();
 
 		Set<UUID> chosen = new LinkedHashSet<>();
 		if (!csv.isBlank()) for (String part : csv.split(",")) {
@@ -267,7 +290,7 @@ public final class ChannelService {
 
 		Video v = new Video(vid, title, new ArrayList<>(chosen), System.currentTimeMillis(), r.durationTicks(), r.views(), r.money(),
 			(int) Math.round(r.goodRate() * 100), (int) Math.min(Integer.MAX_VALUE, r.subscribersGained()), 0, 0, 0, 0,
-			r.buzz() ? Video.FLAG_BUZZ : 0, comments);
+			r.buzz() ? Video.FLAG_BUZZ : 0, comments, who);
 		ch.videos.add(v);
 		ch.trim();
 		for (Map.Entry<String, Integer> e : r.typeCounts().entrySet()) ch.typeUses.merge(e.getKey(), e.getValue(), Integer::sum);
@@ -279,28 +302,35 @@ public final class ChannelService {
 
 		playSound(p, ChannelRegistry.SND_FANFARE, 1.0F);
 		telop(p, "アップロード完了！ 『" + shorten(title, 18) + "』", Telop.UPLOADED);
+		for (ServerPlayer m : onlineMembers(server, ch))
+			if (m != p) telop(m, who + " が動画を投稿！ 『" + shorten(title, 14) + "』", Telop.INFO);
 
 		String msg = "アップロードしました！ 再生数が伸びるのを待とう";
 		boolean ok = true;
 		if (ch.flame >= VideoScoring.BAN_FLAME) {
 			// 時間で待たされる停止はなし。即 BAN → チャンネルを最初から → 少し後に「再デビュー！」
 			ch.resetForBan();
-			REDEBUT.put(p.getUUID(), now + REDEBUT_DELAY_TICKS);
+			REDEBUT.put(ch.group.id, now + REDEBUT_DELAY_TICKS);
 			msg = "チャンネルが停止されました…最初からやり直し！";
 			ok = false;
-			playSound(p, ChannelRegistry.SND_BAN, 1.0F);
-			celebrate(p, "このチャンネルは停止されました", "登録者・再生数・動画・所持金がリセットされます", ChannelPayloads.Celebrate.BAN);
+			for (ServerPlayer m : onlineMembers(server, ch)) {
+				playSound(m, ChannelRegistry.SND_BAN, 1.0F);
+				celebrate(m, "このチャンネルは停止されました", "登録者・再生数・動画・所持金がリセットされます", ChannelPayloads.Celebrate.BAN);
+			}
 			server.getPlayerList().broadcastSystemMessage(
-				Component.literal("【速報】" + ch.name + " が炎上でチャンネル停止になりました"), false);
+				Component.literal("【速報】" + ch.name() + " が炎上でチャンネル停止になりました"), false);
 		} else {
-			if (r.flameGain() < 0) telop(p, "好感度アップ！ 炎上度 " + Math.round(flameBefore) + "% → " + Math.round(ch.flame) + "%", Telop.UNBAN);
+			if (r.flameGain() < 0)
+				for (ServerPlayer m : onlineMembers(server, ch)) telop(m, "好感度アップ！ 炎上度 " + Math.round(flameBefore) + "% → " + Math.round(ch.flame) + "%", Telop.UNBAN);
 			int lv = ChannelBalance.warnLevelCrossed(flameBefore, ch.flame);
-			if (lv > 0) warn(p, lv);
+			if (lv > 0) for (ServerPlayer m : onlineMembers(server, ch)) warn(m, lv);
 		}
 		data.setDirty();
 		update(p, msg, ok);
+		refreshViewers(server, ch, p);
 	}
 
+	/** BAN 後の再デビュー予定（チャンネル ID → game time）。 */
 	private static final Map<UUID, Long> REDEBUT = new ConcurrentHashMap<>();
 	private static final long REDEBUT_DELAY_TICKS = 100;
 
@@ -345,8 +375,8 @@ public final class ChannelService {
 		if (price < 0 || !BuiltInRegistries.ITEM.containsKey(id)) { update(p, "その商品は売っていません", false); return; }
 		int n = Math.max(1, Math.min(10, count));
 		ChannelData data = ChannelData.get(p.level().getServer());
-		Channel ch = data.channel(p.getUUID());
-		if (!ch.started && !p.isCreative()) { update(p, NOT_STARTED, false); return; }
+		Channel ch = p.isCreative() ? data.ensure(p.getUUID(), p.getName().getString()) : data.of(p.getUUID());
+		if (ch == null || (!ch.started && !p.isCreative())) { update(p, NOT_STARTED, false); return; }
 		long cost = (long) price * n;
 		if (ch.money < cost) { update(p, "お金が足りません（あと " + ViewGrowth.comma(cost - ch.money) + "円）", false); return; }
 		Item item = BuiltInRegistries.ITEM.getValue(id);
@@ -355,7 +385,11 @@ public final class ChannelService {
 		data.setDirty();
 		if (!p.getInventory().add(stack) || !stack.isEmpty()) p.drop(stack, false);
 		playSound(p, ChannelRegistry.SND_COIN, 1.0F);
-		update(p, "買いました！ -" + ViewGrowth.comma(cost) + "円", true);
+		update(p, "買いました！ -" + ViewGrowth.comma(cost) + "円（チャンネルのお金から）", true);
+		MinecraftServer srv = p.level().getServer();
+		String what = p.getName().getString() + " が " + n + "個 買い物（-" + ViewGrowth.comma(cost) + "円）";
+		for (ServerPlayer m : onlineMembers(srv, ch)) if (m != p) telop(m, what, Telop.MONEY);
+		refreshViewers(srv, ch, p);
 	}
 
 	// ------------------------------------------------------------------ 毎 tick（1 秒ごと）
@@ -366,28 +400,31 @@ public final class ChannelService {
 		ChannelData data = ChannelData.get(server);
 		long now = server.overworld().getGameTime();
 		boolean dirty = false;
-		for (Map.Entry<UUID, Channel> en : data.all()) {
-			Channel ch = en.getValue();
-			ServerPlayer owner = server.getPlayerList().getPlayer(en.getKey());
+		for (Channel ch : data.all()) {
+			List<ServerPlayer> online = onlineMembers(server, ch);
 			// 再生数の伸び
 			if (ch.hasGrowing()) {
-				growVideos(ch, owner);
+				growVideos(ch, online);
 				dirty = true;
 			}
-			// 再生ボタン（登録者 10 万人・100 万人）。到達の瞬間に 1 回だけ授与
-			if (owner != null) { int before = ch.awards; checkAwards(owner, ch); if (ch.awards != before) dirty = true; }
+			// 再生ボタン（登録者 10 万人・100 万人）。到達の瞬間にオンラインのメンバー全員へ 1 個ずつ。オフラインの人はログイン時
+			int beforeAwards = ch.awards;
+			updateAwards(ch, online);
+			if (ch.awards != beforeAwards) dirty = true;
 			// 炎上度は時間ではほぼ減らない（ごくゆっくり。回復の主役は「良いことの動画」）
 			if (ch.flame > 0) {
 				ch.flame = Math.max(0.0, ch.flame - ChannelBalance.FLAME_DECAY_PER_SECOND);
 				dirty = true;
 			}
 			// BAN 後の再デビュー
-			Long due = REDEBUT.get(en.getKey());
-			if (due != null && now >= due && owner != null) {
-				REDEBUT.remove(en.getKey());
-				playSound(owner, ChannelRegistry.SND_FANFARE, 1.0F);
-				celebrate(owner, "再デビュー！", "ゼロからもう一回。今度は好感度も大事に", ChannelPayloads.Celebrate.START);
-				update(owner, "再デビューしました！", true);
+			Long due = REDEBUT.get(ch.group.id);
+			if (due != null && now >= due && !online.isEmpty()) {
+				REDEBUT.remove(ch.group.id);
+				for (ServerPlayer m : online) {
+					playSound(m, ChannelRegistry.SND_FANFARE, 1.0F);
+					celebrate(m, "再デビュー！", "ゼロからもう一回。今度は好感度も大事に", ChannelPayloads.Celebrate.START);
+					update(m, "再デビューしました！", true);
+				}
 			}
 		}
 		if (dirty) data.setDirty();
@@ -397,13 +434,13 @@ public final class ChannelService {
 				Map.Entry<UUID, Session> e = it.next();
 				ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
 				if (p == null) { it.remove(); continue; }
-				Channel ch = data.find(e.getKey());
+				Channel ch = data.of(e.getKey());
 				if (ch != null && ch.hasGrowing()) send(p, false, e.getValue(), "", true);
 			}
 		}
 	}
 
-	private static void growVideos(Channel ch, ServerPlayer owner) {
+	private static void growVideos(Channel ch, List<ServerPlayer> online) {
 		int sent = 0;
 		for (Video v : ch.videos) {
 			if (!v.growing()) continue;
@@ -421,23 +458,23 @@ public final class ChannelService {
 				long oldSubs = ch.subs;
 				ch.subs += subTarget - v.gotSubs;
 				v.gotSubs = subTarget;
-				if (owner != null && sent < 3) {
+				if (!online.isEmpty() && sent < 3) {
 					List<Long> crossed = ViewGrowth.crossed(ViewGrowth.SUB_MILESTONES, oldSubs, ch.subs);
-					if (!crossed.isEmpty()) { telop(owner, "登録者 " + ViewGrowth.comma(crossed.get(crossed.size() - 1)) + "人突破！", Telop.SUBS); sent++; }
+					if (!crossed.isEmpty()) { telopAll(online, "登録者 " + ViewGrowth.comma(crossed.get(crossed.size() - 1)) + "人突破！", Telop.SUBS); sent++; }
 				}
 			}
-			if (owner == null || sent >= 3) continue;
+			if (online.isEmpty() || sent >= 3) continue;
 			// 急上昇
 			if ((v.flags & Video.FLAG_TRENDING_NOTIFIED) == 0 && ViewGrowth.trendingReached(v.finalViews, v.buzz(), v.age)) {
 				v.flags |= Video.FLAG_TRENDING_NOTIFIED;
-				telop(owner, "急上昇ランキング入り！ 『" + shorten(v.title, 14) + "』", Telop.TREND);
+				telopAll(online, "急上昇ランキング入り！ 『" + shorten(v.title, 14) + "』", Telop.TREND);
 				sent++;
 				continue;
 			}
 			// 再生数の節目
 			List<Long> crossed = ViewGrowth.crossed(ViewGrowth.VIEW_MILESTONES, before, after);
 			if (!crossed.isEmpty()) {
-				telop(owner, "『" + shorten(v.title, 12) + "』 " + ViewGrowth.milestoneText(crossed.get(crossed.size() - 1)), Telop.VIEWS);
+				telopAll(online, "『" + shorten(v.title, 12) + "』 " + ViewGrowth.milestoneText(crossed.get(crossed.size() - 1)), Telop.VIEWS);
 				sent++;
 			}
 		}
@@ -445,14 +482,44 @@ public final class ChannelService {
 
 	// ------------------------------------------------------------------ 開始・授与
 
-	/** /meiwaku start: チャンネルを初期化し、持ち物をカメラとSDカードだけにしてサバイバルで始める。 */
+	/**
+	 * /meiwaku start。
+	 * - どこにも入っていない: 自分のチャンネル（名前は「プレイヤー名ch」）を作って開始。
+	 * - 他の人のチャンネルのメンバー: チャンネルはそのまま。持ち物（カメラ・SD・スマホ）だけ渡して家へ。
+	 * - 自分がオーナー: 進捗があるなら確認（クリック）を挟んで初期化。進捗が無ければそのまま開始。
+	 */
 	static void start(ServerPlayer p) {
 		MinecraftServer server = p.level().getServer();
 		ChannelData data = ChannelData.get(server);
-		data.reset(p.getUUID());
-		Channel ch = data.channel(p.getUUID());
+		Channel ch = data.of(p.getUUID());
+		if (ch != null && ch.group.isOwner(p.getUUID()) && ch.hasProgress()) {
+			p.sendSystemMessage(Component.literal("【確認】チャンネル「" + ch.name() + "」を最初からやり直す？（登録者・動画・所持金・再生ボタンの記録が消えます） ")
+				.append(Component.literal("[はい、最初から]").withStyle(st -> st.withColor(0xFF5555).withBold(true)
+					.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/meiwaku start confirm")))), false);
+			return;
+		}
+		beginAs(p, false);
+	}
+
+	/** /meiwaku start confirm: オーナーがチャンネルを初期化して始める。 */
+	static void startConfirmed(ServerPlayer p) {
+		ChannelData data = ChannelData.get(p.level().getServer());
+		Channel ch = data.of(p.getUUID());
+		if (ch == null || !ch.group.isOwner(p.getUUID())) { p.sendSystemMessage(Component.literal("チャンネルのオーナーだけがやり直せます"), false); return; }
+		beginAs(p, true);
+	}
+
+	private static void beginAs(ServerPlayer p, boolean wipe) {
+		MinecraftServer server = p.level().getServer();
+		ChannelData data = ChannelData.get(server);
+		Channel ch = data.ensure(p.getUUID(), p.getName().getString());
+		boolean owner = ch.group.isOwner(p.getUUID());
+		boolean fresh = !ch.started;
+		if (wipe) {
+			ch.resetForBan();
+			REDEBUT.remove(ch.group.id);
+		}
 		ch.started = true;
-		ensureName(ch, p);
 		data.setDirty();
 		p.getInventory().clearContent();
 		give(p, "camera");
@@ -465,8 +532,15 @@ public final class ChannelService {
 			map.startPoint(p.level()).ifPresent(v -> p.teleportTo(v.x, v.y, v.z));
 		}
 		playSound(p, ChannelRegistry.SND_FANFARE, 1.0F);
-		celebrate(p, "迷惑系YouTuber デビュー！", "まずはカメラで撮影しよう", ChannelPayloads.Celebrate.START);
-		update(p, "チャンネルを開設しました！", true);
+		if (owner || wipe || fresh) {
+			celebrate(p, "迷惑系YouTuber デビュー！", "チャンネル「" + ch.name() + "」で、まずはカメラで撮影しよう", ChannelPayloads.Celebrate.START);
+			update(p, "チャンネルを開設しました！", true);
+		} else {
+			celebrate(p, "チャンネル「" + ch.name() + "」に合流！", "みんなで稼ごう。まずはカメラで撮影しよう", ChannelPayloads.Celebrate.START);
+			update(p, "チャンネルに合流しました！", true);
+		}
+		if (wipe) refreshViewers(server, ch, p);
+		giveJoinAwards(p, ch);
 	}
 
 	private static void give(ServerPlayer p, String id) {
@@ -479,23 +553,70 @@ public final class ChannelService {
 		if (!p.getInventory().add(stack) || !stack.isEmpty()) p.drop(stack, false);
 	}
 
-	private static void checkAwards(ServerPlayer owner, Channel ch) {
-		boolean changed = false;
-		if ((ch.awards & Channel.AWARD_SILVER) == 0 && ch.subs >= ChannelBalance.SILVER_SUBS) {
-			ch.awards |= Channel.AWARD_SILVER;
-			giveStack(owner, new ItemStack(ChannelRegistry.SILVER_PLAY_BUTTON));
-			playSound(owner, ChannelRegistry.SND_FANFARE, 1.0F);
-			celebrate(owner, "祝 チャンネル登録者10万人突破！", "銀の再生ボタンを獲得！", ChannelPayloads.Celebrate.SILVER);
-			changed = true;
+	/** 登録者数が節目に届いたら、オンラインのメンバー全員に再生ボタンを 1 個ずつ。 */
+	private static void updateAwards(Channel ch, List<ServerPlayer> online) {
+		int newBits = 0;
+		if ((ch.awards & Channel.AWARD_SILVER) == 0 && ch.subs >= ChannelBalance.SILVER_SUBS) newBits |= Channel.AWARD_SILVER;
+		if ((ch.awards & Channel.AWARD_GOLD) == 0 && ch.subs >= ChannelBalance.GOLD_SUBS) newBits |= Channel.AWARD_GOLD;
+		if (newBits == 0) return;
+		ch.awards |= newBits;
+		for (ServerPlayer m : online) giveJoinAwards(m, ch);
+		for (ServerPlayer m : online) update(m, "", true);
+	}
+
+	/** まだ受け取っていない再生ボタンを渡す（獲得の瞬間・ログイン時・合流時）。 */
+	static void giveJoinAwards(ServerPlayer m, Channel ch) {
+		int pending = ch.group.pendingAwards(m.getUUID(), ch.awards);
+		if (pending == 0) return;
+		ch.group.markGiven(m.getUUID(), pending);
+		if ((pending & Channel.AWARD_SILVER) != 0) {
+			giveStack(m, new ItemStack(ChannelRegistry.SILVER_PLAY_BUTTON));
+			playSound(m, ChannelRegistry.SND_FANFARE, 1.0F);
+			celebrate(m, "祝 チャンネル登録者10万人突破！", "銀の再生ボタンを獲得！", ChannelPayloads.Celebrate.SILVER);
 		}
-		if ((ch.awards & Channel.AWARD_GOLD) == 0 && ch.subs >= ChannelBalance.GOLD_SUBS) {
-			ch.awards |= Channel.AWARD_GOLD;
-			giveStack(owner, new ItemStack(ChannelRegistry.GOLD_PLAY_BUTTON));
-			playSound(owner, ChannelRegistry.SND_FANFARE, 1.0F);
-			celebrate(owner, "祝 チャンネル登録者100万人突破！", "金の再生ボタンを獲得！", ChannelPayloads.Celebrate.GOLD);
-			changed = true;
+		if ((pending & Channel.AWARD_GOLD) != 0) {
+			giveStack(m, new ItemStack(ChannelRegistry.GOLD_PLAY_BUTTON));
+			playSound(m, ChannelRegistry.SND_FANFARE, 1.0F);
+			celebrate(m, "祝 チャンネル登録者100万人突破！", "金の再生ボタンを獲得！", ChannelPayloads.Celebrate.GOLD);
 		}
-		if (changed) update(owner, "", true);
+		ChannelData.get(m.level().getServer()).setDirty();
+	}
+
+	/** ログイン時: 名簿の名前を更新し、オフライン中に獲得した再生ボタンを渡す。 */
+	static void onJoin(ServerPlayer p) {
+		syncName(p);
+		Channel ch = ChannelData.get(p.level().getServer()).of(p.getUUID());
+		if (ch != null) giveJoinAwards(p, ch);
+	}
+
+	// ------------------------------------------------------------------ メンバー向けの共通処理
+
+	static List<ServerPlayer> onlineMembers(MinecraftServer server, Channel ch) {
+		List<ServerPlayer> out = new ArrayList<>();
+		for (ChannelRoster.Member m : ch.group.members) {
+			ServerPlayer sp = server.getPlayerList().getPlayer(m.id);
+			if (sp != null) out.add(sp);
+		}
+		return out;
+	}
+
+	static void telopAll(List<ServerPlayer> players, String text, int kind) {
+		for (ServerPlayer m : players) telop(m, text, kind);
+	}
+
+	/** そのチャンネルの画面を開いているメンバー全員に最新の状態を送り直す（except は送信済みなので除く）。 */
+	static void refreshViewers(MinecraftServer server, Channel ch, ServerPlayer except) {
+		for (ServerPlayer m : onlineMembers(server, ch)) {
+			if (m == except) continue;
+			Session s = VIEWERS.get(m.getUUID());
+			if (s != null) send(m, false, s, "", true);
+		}
+	}
+
+	/** メンバー構成が変わった時: 関係者全員（参加・退出した人も）の画面を更新する。 */
+	static void refreshMember(MinecraftServer server, ServerPlayer p) {
+		Session s = VIEWERS.get(p.getUUID());
+		if (s != null) send(p, false, s, "", true);
 	}
 
 	private static void celebrate(ServerPlayer p, String title, String sub, int kind) {
@@ -519,7 +640,9 @@ public final class ChannelService {
 
 	// ------------------------------------------------------------------ 状態の掃除
 
-	static void onDisconnect(ServerPlayer p) { VIEWERS.remove(p.getUUID()); }
+	static void onDisconnect(ServerPlayer p) {
+		VIEWERS.remove(p.getUUID());
+	}
 
 	static void onServerStopped() {
 		VIEWERS.clear();
@@ -530,8 +653,7 @@ public final class ChannelService {
 
 	static String stats(ServerPlayer p) {
 		MinecraftServer server = p.level().getServer();
-		Channel ch = ChannelData.get(server).channel(p.getUUID());
-		long now = server.overworld().getGameTime();
+		Channel ch = ChannelData.get(server).ensure(p.getUUID(), p.getName().getString());
 		StringBuilder sb = new StringBuilder();
 		sb.append("登録者 ").append(ch.subs).append(" / 総再生 ").append(ch.totalViews).append(" / 所持金 ").append(ch.money)
 			.append("円 / 炎上度 ").append(Math.round(ch.flame * 10) / 10.0).append(" / 動画 ").append(ch.videos.size()).append("本");
@@ -545,14 +667,16 @@ public final class ChannelService {
 
 	static void addMoney(ServerPlayer p, long amount) {
 		ChannelData data = ChannelData.get(p.level().getServer());
-		Channel ch = data.channel(p.getUUID());
+		Channel ch = data.ensure(p.getUUID(), p.getName().getString());
 		ch.money = Math.max(0, ch.money + amount);
 		data.setDirty();
 		update(p, "", true);
 	}
 
 	static void reset(ServerPlayer p) {
-		ChannelData.get(p.level().getServer()).reset(p.getUUID());
+		ChannelData data = ChannelData.get(p.level().getServer());
+		Channel ch = data.of(p.getUUID());
+		if (ch != null) { ch.resetForBan(); data.setDirty(); refreshViewers(p.level().getServer(), ch, p); }
 		update(p, "", true);
 	}
 

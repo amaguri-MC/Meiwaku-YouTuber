@@ -42,7 +42,8 @@ public final class Video {
 		Codec.LONG.fieldOf("paid_yen").forGetter(v -> v.paidYen),
 		Codec.INT.fieldOf("got_subs").forGetter(v -> v.gotSubs),
 		Codec.INT.optionalFieldOf("flags", 0).forGetter(v -> v.flags),
-		Comment.CODEC.listOf().optionalFieldOf("comments", List.of()).forGetter(v -> v.comments)
+		Comment.CODEC.listOf().optionalFieldOf("comments", List.of()).forGetter(v -> v.comments),
+		Codec.STRING.optionalFieldOf("uploader", "").forGetter(v -> v.uploader)
 	).apply(i, Video::new));
 
 	public final UUID id;
@@ -68,9 +69,12 @@ public final class Video {
 	public int gotSubs;
 	public int flags;
 	public final List<Comment> comments;
+	/** 投稿した人（撮った人）の名前。旧データは空。 */
+	public final String uploader;
 
 	public Video(UUID id, String title, List<UUID> clips, long uploadedMs, int durationTicks, long finalViews, long finalYen, int goodPct,
-			int finalSubs, int age, long views, long paidYen, int gotSubs, int flags, List<Comment> comments) {
+			int finalSubs, int age, long views, long paidYen, int gotSubs, int flags, List<Comment> comments, String uploader) {
+		this.uploader = uploader == null ? "" : uploader;
 		this.id = id;
 		this.title = title;
 		this.clips = new ArrayList<>(clips);

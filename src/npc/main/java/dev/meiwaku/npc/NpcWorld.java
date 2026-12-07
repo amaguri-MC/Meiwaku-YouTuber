@@ -120,6 +120,26 @@ public final class NpcWorld {
 		return Math.sqrt((px - cx) * (px - cx) + (pz - cz) * (pz - cz));
 	}
 
+	/** 同じ施設か。両方マップ内なら同じマップ名、どちらかがマップ外なら半径48ブロック以内。 */
+	public static boolean sameFacility(Level level, BlockPos a, BlockPos b) {
+		dev.meiwaku.core.api.MapApi api = dev.meiwaku.core.api.MapApi.get();
+		if (api != null && level instanceof ServerLevel sl) {
+			var ma = api.mapAt(sl, a);
+			var mb = api.mapAt(sl, b);
+			if (ma.isPresent() && mb.isPresent()) return ma.get().equals(mb.get());
+		}
+		return a.distSqr(b) <= 48.0 * 48.0;
+	}
+
+	/** pos の施設に、exclude 以外の生きている警備員がいれば返す（いなければ null）。 */
+	public static NpcEntity guardIn(Level level, BlockPos pos, NpcEntity exclude) {
+		var box = new net.minecraft.world.phys.AABB(pos).inflate(160.0, 40.0, 160.0);
+		for (NpcEntity g : level.getEntitiesOfClass(NpcEntity.class, box)) {
+			if (g != exclude && g.role() == NpcRole.SECURITY && !g.isDeadOrDying() && sameFacility(level, pos, g.blockPosition())) return g;
+		}
+		return null;
+	}
+
 	public static boolean passable(Level l, BlockPos p) {
 		return l.getBlockState(p).getCollisionShape(l, p).isEmpty();
 	}

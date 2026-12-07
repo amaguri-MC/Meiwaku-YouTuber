@@ -340,7 +340,25 @@ public class NpcEntity extends PathfinderMob implements MeiwakuNpc {
 		if (entityData.get(DATA_SPEECH).equals("S？")) entityData.set(DATA_SPEECH, "");
 	}
 
+	/** 警備員は1施設1人: 同じ施設に自分より古い警備員がいれば、自分は客になる。 */
+	private void enforceSingleGuard() {
+		if (!(level() instanceof ServerLevel sl)) return;
+		var others = sl.getEntitiesOfClass(NpcEntity.class, getBoundingBox().inflate(160.0, 40.0, 160.0),
+			g -> g != this && g.role() == NpcRole.SECURITY && !g.isDeadOrDying() && NpcWorld.sameFacility(sl, blockPosition(), g.blockPosition()));
+		for (NpcEntity o : others) {
+			boolean older = o.tickCount > tickCount || (o.tickCount == tickCount && o.getUUID().compareTo(getUUID()) < 0);
+			if (older) {
+				sl.sendParticles(ParticleTypes.POOF, getX(), getY() + 1.0, getZ(), 8, 0.3, 0.5, 0.3, 0.02);
+				setRole(NpcRole.SHOPPER);
+				setLook(rnd.nextInt(64));
+				brain().stopForReaction(null, 20);
+				return;
+			}
+		}
+	}
+
 	private void tickRequest() {
+		if (role() == NpcRole.SECURITY && tickCount % 100 == 53) enforceSingleGuard();
 		if (!hasFlag(F_REQUEST)) {
 			if (tickCount % 100 == 37) NpcFavors.maybeOffer(this);
 			return;
@@ -507,7 +525,7 @@ public class NpcEntity extends PathfinderMob implements MeiwakuNpc {
 		int called = 0;
 		for (NpcEntity g : guards) {
 			g.reactInternal(Reaction.CHASE, cause, true);
-			if (++called >= 2) break;
+			if (++called >= 1) break; // 呼ぶのは1人だけ
 		}
 		if (called == 0) queue(Reaction.CHASE, 25, cause);
 	}

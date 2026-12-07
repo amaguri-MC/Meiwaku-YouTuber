@@ -477,6 +477,93 @@ public class ChannelTest {
 		check(good.money5() >= 4000 && good.money5() <= 30000, "5 videos buy the drone: " + good.money5());
 	}
 
+	static void testRoster() {
+		ChannelRoster.Result OK = ChannelRoster.Result.OK;
+		UUID a = UUID.randomUUID(), b = UUID.randomUUID(), c = UUID.randomUUID(), d = UUID.randomUUID();
+		ChannelRoster r = new ChannelRoster();
+		// 作成: 1 人 1 チャンネル・名前は重複不可
+		ChannelRoster.Outcome o = r.create(a, "Alice", "うさぎch");
+		check(o.result() == OK && r.groupOf(a) == o.group() && o.group().isOwner(a), "create makes the creator the owner");
+		check(r.create(a, "Alice", "別名").result() == ChannelRoster.Result.ALREADY_IN, "one channel per player");
+		check(r.create(b, "Bob", " うさぎCH ").result() == ChannelRoster.Result.NAME_TAKEN, "channel names are unique (case/space-insensitive)");
+		check(r.create(b, "Bob", "").result() == ChannelRoster.Result.NAME_INVALID, "empty name is invalid");
+		check(r.create(b, "Bob", "あ".repeat(ChannelRoster.MAX_NAME + 1)).result() == ChannelRoster.Result.NAME_INVALID, "too long name is invalid");
+		check(r.uniqueName("うさぎch").equals("うさぎch2"), "uniqueName appends a number");
+		ChannelRoster.Group g = o.group();
+		// 招待 → 参加（招待が無いと入れない）
+		check(r.join(b, "Bob", "うさぎch", 0).result() == ChannelRoster.Result.NO_INVITE, "cannot join without invite");
+		check(r.invite(b, a).result() == ChannelRoster.Result.NOT_IN, "non-member cannot invite");
+		check(r.invite(a, a).result() == ChannelRoster.Result.SELF, "cannot invite self");
+		check(r.invite(a, b).result() == OK && r.hasInvite(b, g.id), "invite recorded");
+		check(r.join(b, "Bob", "存在しない", 0).result() == ChannelRoster.Result.NO_SUCH_CHANNEL, "unknown channel");
+		g.markGiven(a, 1);
+		check(r.join(b, "Bob", "うさぎch", 1).result() == OK && g.members.size() == 2 && r.groupOf(b) == g, "join with invite");
+		check(!r.hasInvite(b, g.id), "invite is consumed");
+		check(g.pendingAwards(b, 1) == 0, "new member does not get awards earned before joining");
+		check(g.pendingAwards(b, 3) == 2, "new member gets later awards: " + g.pendingAwards(b, 3));
+		check(r.invite(a, b).result() == ChannelRoster.Result.TARGET_ALREADY_MEMBER, "already a member");
+		// 他のチャンネルに入っている人は招待できない
+		ChannelRoster.Group g2 = r.create(c, "Carol", "くま").group();
+		check(r.invite(a, c).result() == ChannelRoster.Result.TARGET_IN_OTHER && g2 != null, "cannot invite someone in another channel");
+		// 授与: 獲得の瞬間にオンラインの人へ、オフラインの人はログイン時
+		check(g.pendingAwards(a, 3) == 2 && g.pendingAwards(b, 3) == 2, "award pending for both members");
+		g.markGiven(a, 2);
+		check(g.pendingAwards(a, 3) == 0 && g.pendingAwards(b, 3) == 2, "offline member still pending");
+		g.markGiven(b, 2);
+		check(g.pendingAwards(b, 3) == 0, "no duplicate award after hand-over");
+		// キック: オーナーだけ
+		check(r.kick(b, a).result() == ChannelRoster.Result.NOT_OWNER, "only the owner can kick");
+		check(r.kick(a, a).result() == ChannelRoster.Result.SELF, "cannot kick self");
+		check(r.kick(a, d).result() == ChannelRoster.Result.TARGET_NOT_MEMBER, "kick a non-member");
+		check(r.kick(a, b).result() == OK && r.groupOf(b) == null && g.members.size() == 1, "kick removes the member");
+		check(r.join(b, "Bob", "うさぎch", 0).result() == ChannelRoster.Result.NO_INVITE, "kicked member needs a new invite");
+		// 退出: オーナーが抜けたら引き継ぎ、最後の 1 人なら解散
+		r.invite(a, b); r.join(b, "Bob", "うさぎch", 0);
+		check(r.leave(a).result() == ChannelRoster.Result.LEFT_OWNER_CHANGED && g.isOwner(b) && r.groupOf(a) == null, "owner leaves: ownership moves on");
+		check(r.leave(a).result() == ChannelRoster.Result.NOT_IN, "leave when not in a channel");
+		check(r.leave(b).result() == ChannelRoster.Result.DISBANDED && r.byId(g.id) == null && r.byName("うさぎch") == null, "last member leaves: channel disbanded");
+		check(r.create(a, "Alice", "うさぎch").result() == OK, "name is free again after disbanding");
+		// 人数上限
+		ChannelRoster full = new ChannelRoster();
+		UUID owner = UUID.randomUUID();
+		full.create(owner, "O", "満員");
+		for (int i = 1; i < ChannelRoster.MAX_MEMBERS; i++) {
+			UUID m = UUID.randomUUID();
+			full.invite(owner, m);
+			check(full.join(m, "M" + i, "満員", 0).result() == OK, "member " + i + " joins");
+		}
+		UUID late = UUID.randomUUID();
+		check(full.invite(owner, late).result() == ChannelRoster.Result.FULL, "channel is full");
+	}
+
+	/** 保存データの移行: 旧形式（プレイヤー UUID → 個人チャンネル）が、その人 1 人がメンバーのチャンネルとして読める。 */
+	static void testMigration() {
+		UUID p1 = UUID.randomUUID(), p2 = UUID.randomUUID();
+		ChannelRoster.Group g1 = ChannelRoster.legacyGroup(p1, "Steveチャンネル", "");
+		ChannelRoster.Group g2 = ChannelRoster.legacyGroup(p2, "", "Alex");
+		ChannelRoster.Group g1again = ChannelRoster.legacyGroup(p1, "Steveチャンネル", "");
+		check(g1.id.equals(g1again.id) && !g1.id.equals(g2.id), "legacy channel id is stable per player");
+		check(g1.isOwner(p1) && g1.members.size() == 1 && g1.has(p1) && g1.name.equals("Steveチャンネル"), "legacy channel: the player is the only member and owner");
+		ChannelRoster r = ChannelRoster.fromGroups(List.of(g1, g2));
+		check(r.groupOf(p1) == g1 && r.groupOf(p2) == g2 && r.groups().size() == 2, "roster is rebuilt from groups");
+		check(r.byName("steveチャンネル") == g1, "lookup by name after migration");
+		// 旧データで既に受け取った再生ボタンは、もう一度渡さない
+		g1.markGiven(p1, 3);
+		check(g1.pendingAwards(p1, 3) == 0, "migrated owner is not given play buttons twice");
+		// 壊れたデータの修復: 同じ人が 2 つのチャンネルに入っていたら最初だけ、オーナー不在は先頭メンバーに
+		ChannelRoster.Group dup = new ChannelRoster.Group(UUID.randomUUID(), "重複", p1);
+		dup.members.add(new ChannelRoster.Member(p1, "Steve"));
+		ChannelRoster.Group noOwner = new ChannelRoster.Group(UUID.randomUUID(), "主なし", null);
+		UUID q = UUID.randomUUID();
+		noOwner.members.add(new ChannelRoster.Member(q, "Q"));
+		ChannelRoster fixed = ChannelRoster.fromGroups(List.of(g1, dup, noOwner));
+		check(fixed.byName("重複") == null && fixed.groupOf(p1) == g1, "duplicate membership is dropped");
+		check(noOwner.owner.equals(q), "missing owner is repaired");
+		// 名前の更新
+		g1.rename(p1, "Steve2");
+		check(g1.nameOf(p1).equals("Steve2") && g1.nameOf(UUID.randomUUID()).equals("？"), "member names update");
+	}
+
 	static void testShop() {
 		Set<String> ids = new HashSet<>();
 		for (ShopCatalog.Entry e : ShopCatalog.ENTRIES) {
@@ -488,9 +575,9 @@ public class ChannelTest {
 	}
 
 	public static void main(String[] args) {
-		String[] names = {"scoring order", "repeats are weaker", "modifiers", "buzz and flame", "growth", "comment pools", "comments", "titles", "shop", "simulation", "recovery"};
+		String[] names = {"scoring order", "repeats are weaker", "modifiers", "buzz and flame", "growth", "comment pools", "comments", "titles", "shop", "simulation", "recovery", "roster", "migration"};
 		Runnable[] tests = {ChannelTest::testScoringOrder, ChannelTest::testRepeatsAreWeaker, ChannelTest::testModifiers, ChannelTest::testBuzzAndFlame,
-			ChannelTest::testGrowth, ChannelTest::testCommentPools, ChannelTest::testComments, ChannelTest::testTitles, ChannelTest::testShop, ChannelTest::testSimulation, ChannelTest::testRecovery};
+			ChannelTest::testGrowth, ChannelTest::testCommentPools, ChannelTest::testComments, ChannelTest::testTitles, ChannelTest::testShop, ChannelTest::testSimulation, ChannelTest::testRecovery, ChannelTest::testRoster, ChannelTest::testMigration};
 		int failed = 0;
 		for (int i = 0; i < tests.length; i++) {
 			try {

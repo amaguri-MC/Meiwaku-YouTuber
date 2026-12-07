@@ -15,6 +15,7 @@ final class NpcApiImpl implements NpcApi {
 	public Entity spawnNpc(ServerLevel level, BlockPos pos, NpcRole role, int homeRadius) {
 		NpcEntity npc = NpcTypes.NPC.create(level, EntitySpawnReason.TRIGGERED);
 		if (npc == null) return null;
+		if (role == NpcRole.SECURITY && NpcWorld.guardIn(level, pos, null) != null) role = NpcRole.SHOPPER; // 警備員は1施設1人まで
 		npc.setRole(role); // 見た目の枚数は役で決まるので、役を先に
 		npc.setLook(ThreadLocalRandom.current().nextInt(64));
 		npc.setHome(pos, homeRadius);

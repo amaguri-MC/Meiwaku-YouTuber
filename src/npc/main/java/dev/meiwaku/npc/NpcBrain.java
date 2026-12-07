@@ -582,8 +582,8 @@ final class NpcBrain {
 		npc.getNavigation().moveTo(p, chaseSpeed());
 	}
 
-	/** 26.2 の実速度は MOVEMENT_SPEED(0.5) x 倍率 の2乗に比例。歩き 0.7 ≒ 3b/s から、警備員 0.9 ≒ 5b/s（全力ダッシュ 5.6b/s より少し遅い）、店員 0.85 ≒ 4.4b/s。 */
-	private double chaseSpeed() { return npc.role() == NpcRole.SECURITY ? 0.9 : 0.85; }
+	/** 26.2 の実速度は MOVEMENT_SPEED(0.5) x 倍率 の2乗に比例。歩き 0.7 ≒ 3b/s から、警備員 0.84 ≒ 4.3b/s（プレイヤーの歩き 4.3b/s と同じ）、店員 0.8 ≒ 3.9b/s。詳細は agent/tasks/npc/caught_fix.md。 */
+	private double chaseSpeed() { return npc.role() == NpcRole.SECURITY ? 0.84 : 0.8; }
 
 	private void tickChase(ServerLevel level) {
 		Player p = target == null ? null : level.getPlayerByUUID(target);

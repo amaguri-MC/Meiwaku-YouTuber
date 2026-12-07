@@ -459,9 +459,14 @@ final class ChannelScreen extends Screen {
 
 	// ------------------------------------------------------------------ チャンネル
 
+	/** チャンネルタブの右側をメンバー一覧にするか。 */
+	private boolean showMembers;
+
 	private void drawChannel(GuiGraphicsExtractor g, Font f, int mx, int my) {
 		Ui.band(g, leftX, contY, leftW, 14, Ui.BLUE);
 		Ui.outlined(g, f, "投稿した動画（" + snap.videos().size() + "本）", leftX + 5, contY + 3, Ui.WHITE, 0xFF0B1F55);
+		int mbw = f.width("メンバー(" + snap.members().size() + ")") + 10;
+		button(g, f, mx, my, leftX + leftW - mbw - 2, contY + 1, mbw, 12, "メンバー(" + snap.members().size() + ")", showMembers ? Ui.YELLOW : Ui.ORANGE, true, e -> showMembers = !showMembers);
 		int listY = contY + 16, listB = contB, listH = listB - listY;
 		Ui.panel(g, leftX, listY, leftW, listH, 0xFF1B0F3A);
 		List<Snapshot.VideoInfo> vs = snap.videos();
@@ -489,6 +494,11 @@ final class ChannelScreen extends Screen {
 			}
 			String likes = "高評価 " + ViewGrowth.comma(v.likes());
 			if (x + f.width(likes) < leftX + leftW - 8) Ui.outlined(g, f, likes, x, ry + 14, Ui.WHITE, Ui.BLACK);
+			if (!v.uploader().isEmpty()) {
+				String by = "投稿: " + v.uploader();
+				int bw0 = f.width(by);
+				if (leftX + leftW - 10 - bw0 > leftX + 12 + f.width(title0(v.title(), f, leftW))) Ui.outlined(g, f, by, leftX + leftW - 10 - bw0, ry + 3, 0xFF9AD0FF, Ui.BLACK);
+			}
 			final UUID id = v.id();
 			hit(leftX + 4, ry, leftW - 8, ROW_VIDEO - 2, new int[] {listY, listB}, e -> {
 				selVideo = id;
@@ -499,6 +509,7 @@ final class ChannelScreen extends Screen {
 		}
 		g.disableScissor();
 
+		if (showMembers) { drawMembers(g, f, mx, my); return; }
 		// 右: 詳細
 		Ui.band(g, rightX, contY, rightW, 14, Ui.GREEN);
 		Ui.outlined(g, f, "動画の詳細", rightX + 5, contY + 3, Ui.WHITE, 0xFF0A3A1A);
@@ -518,6 +529,7 @@ final class ChannelScreen extends Screen {
 		Ui.outlinedScaled(g, f, big, rightX + 4, dy, Ui.YELLOW, Ui.BLACK, 1.3F);
 		if (sel.growing()) Ui.arrowUp(g, rightX + 8 + Ui.width(f, big, 1.3F), dy + 2, Ui.GREEN);
 		dy += 15;
+		if (!sel.uploader().isEmpty()) { Ui.outlined(g, f, "投稿者: " + sel.uploader(), rightX + 4, dy, 0xFF9AD0FF, Ui.BLACK); dy += 11; }
 		Ui.outlined(g, f, "高評価 " + ViewGrowth.comma(sel.likes()) + "（" + sel.goodPct() + "%）  " + Ui.ago(sel.ageSeconds()),
 			rightX + 4, dy, Ui.WHITE, Ui.BLACK);
 		dy += 13;
@@ -546,6 +558,42 @@ final class ChannelScreen extends Screen {
 			g.text(f, Ui.ellipsize(f, c.text(), rightW - 18), rightX + 12, cy + COMMENT_LINE, 0xFF000000 | c.color(), false);
 		}
 		g.disableScissor();
+	}
+
+	private static String title0(String t, Font f, int leftW) { return Ui.ellipsize(f, t, leftW - 20); }
+
+	/** メンバー一覧と、近くのプレイヤーの招待ボタン。 */
+	private void drawMembers(GuiGraphicsExtractor g, Font f, int mx, int my) {
+		Ui.band(g, rightX, contY, rightW, 14, Ui.ORANGE);
+		Ui.outlined(g, f, "メンバー（" + snap.members().size() + "人）", rightX + 5, contY + 3, Ui.WHITE, 0xFF5A2A00);
+		int y = contY + 18;
+		if (!snap.hasChannel()) {
+			Ui.outlined(g, f, "まだチャンネルがありません", rightX + 4, y, Ui.GREY, Ui.BLACK);
+			Ui.outlined(g, f, "/meiwaku channel create <名前>", rightX + 4, y + 11, Ui.WHITE, Ui.BLACK);
+			Ui.outlined(g, f, "か /meiwaku start で作れます", rightX + 4, y + 22, Ui.WHITE, Ui.BLACK);
+			return;
+		}
+		for (Snapshot.MemberInfo m : snap.members()) {
+			if (y + 10 > contB - 40) break;
+			g.fill(rightX + 4, y + 2, rightX + 8, y + 6, m.online() ? Ui.GREEN : 0xFF555555);
+			Ui.outlined(g, f, Ui.ellipsize(f, (m.owner() ? "★ " : "") + m.name() + (m.online() ? "" : "（オフライン）"), rightW - 18), rightX + 12, y, Ui.WHITE, Ui.BLACK);
+			y += 11;
+		}
+		y += 4;
+		Ui.outlined(g, f, "近くのプレイヤーを招待", rightX + 4, y, Ui.YELLOW, Ui.BLACK);
+		y += 12;
+		if (snap.nearby().isEmpty()) {
+			Ui.outlined(g, f, "近くに招待できる人がいません", rightX + 6, y, Ui.GREY, Ui.BLACK);
+			Ui.outlined(g, f, "（/meiwaku channel invite でも招待できます）", rightX + 6, y + 11, Ui.GREY, Ui.BLACK);
+			return;
+		}
+		for (String n : snap.nearby()) {
+			if (y + 16 > contB) break;
+			final String name = n;
+			Ui.outlined(g, f, Ui.ellipsize(f, n, rightW - 70), rightX + 6, y + 4, Ui.WHITE, Ui.BLACK);
+			button(g, f, mx, my, rightX + rightW - 60, y, 56, 15, "招待", Ui.GREEN, true, e -> send(ChannelPayloads.OP_INVITE, name, "", 0));
+			y += 17;
+		}
 	}
 
 	// ------------------------------------------------------------------ ショップ

@@ -9,7 +9,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /** channel のネットワーク payload（ID は meiwaku:channel_*）。 */
 public final class ChannelPayloads {
-	public static final int OP_REFRESH = 0, OP_PREVIEW = 1, OP_UPLOAD = 2, OP_WATCH = 3, OP_COMMENTS = 4, OP_BUY = 5, OP_CLOSE = 6;
+	public static final int OP_REFRESH = 0, OP_PREVIEW = 1, OP_UPLOAD = 2, OP_WATCH = 3, OP_COMMENTS = 4, OP_BUY = 5, OP_CLOSE = 6,
+		/** 招待: a=近くのプレイヤー名。 */ OP_INVITE = 7;
 
 	/** S2C: 画面の中身。open=true なら画面を開く（false は開いている画面の更新）。pc=false はスマホ（チャンネルだけ）。 */
 	public record State(boolean open, boolean pc, Snapshot snapshot) implements CustomPacketPayload {
